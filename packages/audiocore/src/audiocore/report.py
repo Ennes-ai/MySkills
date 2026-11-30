@@ -25,9 +25,38 @@ def _signed(x: float | None, unit: str) -> str:
     return "—" if x is None else f"{x:+.1f}{unit}"
 
 
+EMOTION_HEAD = {
+    "tr": ("duygu ipuçları", "ses modeli emotion2vec+; kategori Türkçede sık yanılır, "
+           "kelimeler ve enerjiyle birlikte yorumla", "enerji",
+           {"high": "yüksek", "normal": "normal", "low": "düşük"}),
+    "en": ("emotion hints", "voice model emotion2vec+; categories are often wrong, "
+           "interpret with the words and energy", "energy",
+           {"high": "high", "normal": "normal", "low": "low"}),
+}
+
+
+def _emotion_lines(a: Analysis, lang: str) -> list[str]:
+    from .emotion import LABELS_TR
+
+    if not a.phrases:
+        return []
+    head, caveat, energy_word, energy_names = EMOTION_HEAD.get(lang, EMOTION_HEAD["en"])
+    name = (lambda k: LABELS_TR.get(k, k)) if lang == "tr" else (lambda k: k)
+    lines = [f"{head} ({caveat}):"]
+    for p in a.phrases:
+        text = p.text if len(p.text) <= 38 else p.text[:35] + "…"
+        model = ", ".join(f"{name(k)} {v:.2f}" for k, v in list(p.scores.items())[:2])
+        acoustic = f"{_signed(p.delta_db, ' dB')}, {_signed(p.pitch_st, ' st')}"
+        lines.append(f"  {p.start:5.1f}-{p.end:5.1f}s  {text:<38}  model: {model:<24} "
+                     f"{energy_word}: {energy_names[p.energy]} ({acoustic})")
+    return lines
+
+
 def to_dict(a: Analysis) -> dict:
     d = asdict(a)
     d.pop("curves", None)
+    for pd, p in zip(d.get("phrases", []), a.phrases):
+        pd["energy"] = p.energy
     d["overall"] = {
         "delta_db": round(a.overall_delta_db, 1),
         "pitch_st": a.overall_pitch_st,
@@ -77,4 +106,5 @@ def to_text(a: Analysis, lang: str = "tr", max_rows: int = 60) -> str:
             f'"{u.text}" {u.start:.2f}s {u.delta_db:+.1f} dB ({t(u.loudness, lang)})' for u in peaks))
     pauses = ", ".join(f"{s:.2f}-{e:.2f}s" for s, e in a.pauses) or h[13]
     lines.append(f"{h[12]}: {pauses}")
+    lines.extend(_emotion_lines(a, lang))
     return "\n".join(lines)

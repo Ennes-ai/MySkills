@@ -6,6 +6,7 @@
 3. Distinguishing anger from excitement
 4. Common false signals
 5. Thresholds reference
+6. The emotion model: how far to trust it
 
 ## 1. What the numbers can and cannot tell you
 
@@ -60,3 +61,20 @@ Both are loud, high-pitched and fast. Use:
 | ≥ +12 | BAĞIRMA / SHOUT |
 
 Pitch: ±3 semitones → tiz/pes (high/low). Word slope ±2 st → rising/falling. Rate ×1.25 → fast, ×0.80 → slow. Defined in `audiocore/labels.py`.
+
+## 6. The emotion model: how far to trust it
+
+emotion2vec+ large classifies each 1-6 s phrase into angry, disgusted, fearful, happy, neutral, other, sad, surprised. Measured on a real 27 s Turkish recording of an excited, friendly speaker (8 phrases):
+
+| Phrase (words) | Model said | Truth |
+|---|---|---|
+| calm introduction | neutral 1.00 | ✅ |
+| "...gerçekten o kadar çok heyecanlıyım" | happy 0.80 | ✅ |
+| "Çünkü gerçekten çok heyecanlıyım" | **sad 0.99** | ❌ excited |
+| "Claude diye gördüğüm zaman beni anlayacak" (name shouted) | **angry 0.89** | ❌ calling out, happy |
+
+Lessons:
+- **Scores are not confidence.** 0.99 can be completely wrong.
+- **Shouting pulls it towards "angry"**, regardless of the words.
+- It is better at *neutral vs not neutral* than at the specific category.
+- Decision rule: model + acoustic energy + words all agree → state the reading. Model disagrees with the words → follow the words, and mention the voice only as energy ("yüksek sesle"). Never tell the user they sound angry/sad/disgusted on the model's word alone.

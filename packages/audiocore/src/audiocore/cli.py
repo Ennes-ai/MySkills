@@ -25,7 +25,11 @@ def _run(args, *, with_baseline: bool):
         words, language, device = transcribe(y, sr, language=args.lang, model=args.model,
                                              device=args.device, vocab=args.vocab)
     baseline = Baseline.load(args.baseline) if with_baseline and not args.no_baseline else None
-    return analyze(y, sr, words=words, language=language, baseline=baseline, device=device)
+    a = analyze(y, sr, words=words, language=language, baseline=baseline, device=device)
+    if getattr(args, "emotion", False):
+        from .analysis import add_emotions
+        add_emotions(a, y, sr, device=args.device)
+    return a
 
 
 def cmd_analyze(args) -> int:
@@ -85,6 +89,8 @@ def main(argv: list[str] | None = None) -> int:
     a.add_argument("--out", default=None, help="directory for .txt/.json/.png outputs")
     a.add_argument("--no-plot", action="store_true")
     a.add_argument("--report-lang", default="tr", choices=["tr", "en"])
+    a.add_argument("--emotion", action="store_true",
+                   help="add emotion hints per phrase (needs audiocore[emotion])")
     a.set_defaults(func=cmd_analyze)
 
     b = sub.add_parser("baseline", help="save the speaker's normal voice from a recording")

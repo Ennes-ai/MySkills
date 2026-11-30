@@ -51,6 +51,17 @@ genel: ... · hız 5.4 hece/sn ×1.00 normal · ifade: canlı (σ 4.4 st)
 - **genel**: overall loudness, LUFS, pitch, speech rate (×1.00 = the user's normal rate) and expressiveness (dümdüz < 2 st < normal < 4 st < canlı).
 - **referans: bu kayıt** means no baseline: judge only contrasts inside the clip, not "louder than usual".
 
+### Emotion hints
+
+When FunASR is installed, the report ends with a `duygu ipuçları` block: one line per phrase with the voice model's top guesses (emotion2vec+) and the phrase's acoustic energy.
+
+```
+  7.6- 13.1s  ajanım için kaydediyorum, becerim i…  model: mutlu 0.80, sinirli 0.14   enerji: yüksek (+6.8 dB, +4.6 st)
+ 20.7- 23.6s  Claude diye gördüğüm zaman beni anl…  model: sinirli 0.89, iğrenme 0.05 enerji: normal (+5.0 dB, -1.1 st)
+```
+
+Treat the model column as a weak hint, never as a verdict: on Turkish speech it is often wrong *with high scores* (the second line above was a happy sentence). Trust a reading only when model, energy and words agree. `--no-emotion` skips this block (~15 s faster).
+
 ## Interpreting
 
 The numbers measure **energy**, not emotion. Loud + high pitch + fast can be anger *or* excitement; the words, context and conversation decide which. Read [references/interpretation.md](references/interpretation.md) before drawing emotional conclusions.

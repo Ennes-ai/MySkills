@@ -27,6 +27,9 @@ python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -e "packages/audiocore[all]"
 # NVIDIA GPU (optional, much faster transcription):
 .\.venv\Scripts\python.exe -m pip install -e "packages/audiocore[gpu]"
+# Emotion hints (optional, ~3 GB). On NVIDIA, install CUDA torch first:
+.\.venv\Scripts\python.exe -m pip install torch torchaudio --index-url https://download.pytorch.org/whl/cu128
+.\.venv\Scripts\python.exe -m pip install -e "packages/audiocore[emotion]"
 ```
 
 Needs [FFmpeg](https://ffmpeg.org) on `PATH` for video files. The Whisper model (~1.6 GB) downloads on first run.
@@ -69,7 +72,7 @@ The tests use synthetic tones whose true level and pitch are known (e.g. doublin
 
 ## Limitations (v0.1)
 
-- No emotion model yet: loudness/pitch/rate describe *energy*, not whether it is anger or joy. The agent combines them with the words. An emotion layer is planned.
+- Loudness/pitch/rate describe *energy*, not whether it is anger or joy. The optional emotion layer (`--emotion`, emotion2vec+ large) adds per-phrase category hints, but on Turkish speech it is often confidently wrong (a shouted name → "angry 0.89", "çok heyecanlıyım" → "sad 0.99"). Treat it as a hint to be combined with the words.
 - Whisper word timings can be off by a fraction of a second. Tested on one real Turkish recording (26 s): normal speech, an excited burst, a whispered phrase and a shouted "Claude" were all labelled as expected.
 - A short word whose vowels the pitch tracker misses can be labelled "whisper" by mistake.
 - First run is slow (~20 s) while models load.

@@ -51,6 +51,8 @@ class Analysis:
     device: str | None = None
     # Frame-level curves for plotting; excluded from JSON reports.
     curves: dict = field(default_factory=dict, repr=False)
+    # Optional emotion hints per phrase (emotion.Phrase), filled by add_emotions().
+    phrases: list = field(default_factory=list)
 
     @property
     def overall_delta_db(self) -> float:
@@ -70,6 +72,16 @@ class Analysis:
         if self.pitch_std_st > LIVELY_ST:
             return "lively"
         return "normal"
+
+
+def add_emotions(a: "Analysis", y: np.ndarray, sr: int, model=None, device: str = "auto"
+                 ) -> "Analysis":
+    """Fill a.phrases with emotion hints (needs audiocore[emotion])."""
+    from .emotion import EmotionModel, analyze_emotions
+
+    model = model or EmotionModel(device=device)
+    a.phrases = analyze_emotions(model, y, sr, a.units)
+    return a
 
 
 _TR_VOWELS = "aeıioöuüâîûAEIİOÖUÜÂÎÛ"

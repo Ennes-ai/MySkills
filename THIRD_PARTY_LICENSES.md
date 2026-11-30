@@ -21,13 +21,15 @@ _Last checked: 2026-12-01_
 | [sounddevice](https://github.com/spatialaudio/python-sounddevice) | MIT | Microphone recording |
 | [soundfile](https://github.com/bastibe/python-soundfile) | BSD-3-Clause | Audio file reading |
 | [Matplotlib](https://matplotlib.org) | Matplotlib License (BSD-style) | Plots |
+| [PyTorch](https://github.com/pytorch/pytorch) / torchaudio | BSD-3-Clause | Runtime for the emotion model (optional) |
+| [FunASR](https://github.com/modelscope/FunASR) | MIT | Loads and runs emotion2vec+ (optional) |
 | NVIDIA cuBLAS / cuDNN (`nvidia-*-cu12` wheels) | NVIDIA proprietary EULA | Optional GPU acceleration, installed by the user via the `gpu` extra |
 
 ## Models (downloaded at runtime, never committed)
 
 | Model | License | Note |
 |---|---|---|
-| [emotion2vec](https://github.com/ddlBoJack/emotion2vec) | No license in repo; Hugging Face card says "other" | Optional. Check the model terms before use. |
+| [emotion2vec+ large](https://huggingface.co/emotion2vec/emotion2vec_plus_large) (emotion2vec, Alibaba Group) | [FunASR Model Open Source License v1.1](https://github.com/modelscope/FunASR/blob/main/MODEL_LICENSE) | Optional emotion hints. Free to use, modify and share **with attribution** (source, authors, model name kept). Not an OSI license: it includes a non-disparagement clause and can be revised by the licensor. Downloaded at runtime via [FunASR](https://github.com/modelscope/FunASR) (MIT). |
 
 ## Reference projects
 

@@ -67,7 +67,16 @@ def _analyze_file(path: Path, args, *, use_baseline: bool = True):
     y, sr = load_audio(path)
     words, language, device = transcribe(y, sr, language=args.lang, vocab=args.vocab)
     baseline = Baseline.load() if use_baseline else None
-    return analyze(y, sr, words=words, language=language, baseline=baseline, device=device)
+    a = analyze(y, sr, words=words, language=language, baseline=baseline, device=device)
+    if use_baseline and not getattr(args, "no_emotion", True) and _emotion_available():
+        from audiocore.analysis import add_emotions
+        add_emotions(a, y, sr)
+    return a
+
+
+def _emotion_available() -> bool:
+    import importlib.util
+    return importlib.util.find_spec("funasr") is not None
 
 
 def _print_report(a, out_dir: Path, args) -> None:
@@ -254,6 +263,8 @@ def main() -> int:
         sp.add_argument("--vocab", nargs="*", default=None,
                         help="names to help recognition (default: Claude AI skill)")
         sp.add_argument("--report-lang", default="tr", choices=["tr", "en"])
+        sp.add_argument("--no-emotion", action="store_true",
+                        help="skip emotion hints (faster; they are added when funasr is installed)")
 
     sub.add_parser("status").set_defaults(func=cmd_status)
 
