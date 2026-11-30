@@ -275,7 +275,9 @@ def main() -> int:
     li = sub.add_parser("listen")
     speech_opts(li)
     li.add_argument("--max", type=float, default=60, help="max seconds (default 60)")
-    li.add_argument("--silence", type=float, default=1.5, help="stop after this much silence")
+    # 2.5 s, not 1.5 s: in a real test a 1.5 s thinking pause cut the user off mid-sentence.
+    li.add_argument("--silence", type=float, default=2.5,
+                    help="stop after this many seconds of silence (default 2.5)")
     li.add_argument("--wait", type=float, default=15, help="give up if no speech starts in time")
     li.add_argument("--plot", action="store_true")
     li.add_argument("--keep", action="store_true", help="keep the audio (deleted by default)")

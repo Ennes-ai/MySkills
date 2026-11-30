@@ -27,7 +27,7 @@ class SilenceDetector:
     Stops when: speech was heard and then `silence_s` of quiet followed,
     or nothing was said for `start_timeout_s`, or `max_s` was reached.
     """
-    silence_s: float = 1.5
+    silence_s: float = 2.5  # 1.5 s cut a real speaker off during a thinking pause
     start_timeout_s: float = 10.0
     max_s: float = 60.0
     block_s: float = BLOCK_S
@@ -111,7 +111,7 @@ def cue(kind: str, sr: int = 16_000) -> None:
     sd.play(sig.astype(np.float32), sr, blocking=True)
 
 
-def record(out: str | Path, *, silence_s: float = 1.5, start_timeout_s: float = 10.0,
+def record(out: str | Path, *, silence_s: float = 2.5, start_timeout_s: float = 10.0,
            max_s: float = 60.0, sr: int = 16_000, beeps: bool = True,
            device: int | str | None = None) -> tuple[Path, str]:
     """Record to a WAV file. Returns (path, stop_reason).
