@@ -72,7 +72,7 @@ The tests use synthetic tones whose true level and pitch are known (e.g. doublin
 
 ## Limitations (v0.1)
 
-- Loudness/pitch/rate describe *energy*, not whether it is anger or joy. The optional emotion layer (`--emotion`, emotion2vec+ large) adds per-phrase category hints, but on Turkish speech it is often confidently wrong (a shouted name → "angry 0.89", "çok heyecanlıyım" → "sad 0.99"). Treat it as a hint to be combined with the words.
+- Loudness/pitch/rate describe *energy*, not whether it is anger or joy. The optional emotion layer (`--emotion`, emotion2vec+ large) adds per-phrase category hints, but on Turkish speech it is often confidently wrong (a shouted name → "angry 0.89", "çok heyecanlıyım" → "sad 0.99"; 1 of 12 acted phrases right in a live test). Treat it as a hint to be combined with the words. voice-sense leaves it off unless `--emotion` is passed.
 - Whisper word timings can be off by a fraction of a second. Tested on one real Turkish recording (26 s): normal speech, an excited burst, a whispered phrase and a shouted "Claude" were all labelled as expected.
 - A short word whose vowels the pitch tracker misses can be labelled "whisper" by mistake.
 - First run is slow (~20 s) while models load.

@@ -68,9 +68,12 @@ def _analyze_file(path: Path, args, *, use_baseline: bool = True):
     words, language, device = transcribe(y, sr, language=args.lang, vocab=args.vocab)
     baseline = Baseline.load() if use_baseline else None
     a = analyze(y, sr, words=words, language=language, baseline=baseline, device=device)
-    if use_baseline and not getattr(args, "no_emotion", True) and _emotion_available():
-        from audiocore.analysis import add_emotions
-        add_emotions(a, y, sr)
+    if use_baseline and getattr(args, "emotion", False):
+        if not _emotion_available():
+            print("note: --emotion needs audiocore[emotion] (funasr); skipped.", file=sys.stderr)
+        else:
+            from audiocore.analysis import add_emotions
+            add_emotions(a, y, sr)
     return a
 
 
@@ -263,8 +266,10 @@ def main() -> int:
         sp.add_argument("--vocab", nargs="*", default=None,
                         help="names to help recognition (default: Claude AI skill)")
         sp.add_argument("--report-lang", default="tr", choices=["tr", "en"])
-        sp.add_argument("--no-emotion", action="store_true",
-                        help="skip emotion hints (faster; they are added when funasr is installed)")
+        # Off by default: in a live Turkish test the model got 1 of 12 phrases right
+        # while adding ~15 s; loudness + pitch + words did better on their own.
+        sp.add_argument("--emotion", action="store_true",
+                        help="add emotion-model hints per phrase (needs funasr; weak on Turkish)")
 
     sub.add_parser("status").set_defaults(func=cmd_status)
 

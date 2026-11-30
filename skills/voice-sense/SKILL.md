@@ -53,18 +53,18 @@ genel: ... · hız 5.4 hece/sn ×1.00 normal · ifade: canlı (σ 4.4 st)
 
 ### Emotion hints
 
-When FunASR is installed, the report ends with a `duygu ipuçları` block: one line per phrase with the voice model's top guesses (emotion2vec+) and the phrase's acoustic energy.
+Off by default. With `--emotion` (needs FunASR), the report ends with a `duygu ipuçları` block: one line per phrase with the voice model's top guesses (emotion2vec+) and the phrase's acoustic energy. Use it only when the user asks for it or speaks English; for Turkish, the word table plus the words are more reliable (see [references/interpretation.md](references/interpretation.md), section 6).
 
 ```
   7.6- 13.1s  ajanım için kaydediyorum, becerim i…  model: mutlu 0.80, sinirli 0.14   enerji: yüksek (+6.8 dB, +4.6 st)
  20.7- 23.6s  Claude diye gördüğüm zaman beni anl…  model: sinirli 0.89, iğrenme 0.05 enerji: normal (+5.0 dB, -1.1 st)
 ```
 
-Treat the model column as a weak hint, never as a verdict: on Turkish speech it is often wrong *with high scores* (the second line above was a happy sentence). Trust a reading only when model, energy and words agree. `--no-emotion` skips this block (~15 s faster).
+Treat the model column as a weak hint, never as a verdict: on Turkish speech it is often wrong *with high scores* (the second line above was a happy sentence). Trust a reading only when model, energy and words agree. It adds ~15 s.
 
 ## Interpreting
 
-The numbers measure **energy**, not emotion. Loud + high pitch + fast can be anger *or* excitement; the words, context and conversation decide which. Read [references/interpretation.md](references/interpretation.md) before drawing emotional conclusions.
+The numbers measure **energy**, not emotion. Loud + high pitch + fast can be anger *or* excitement; the words, context and conversation decide which. One useful acoustic cue, measured on this skill's author: **joy raised pitch most (+10 to +14 st), anger raised volume most (+12 to +14 dB) with pitch only +2 to +7 st.** Read [references/interpretation.md](references/interpretation.md) before drawing emotional conclusions.
 
 - State what you measured, then your reading, with appropriate confidence: "'Claude' kelimesinde normalinden 15 dB yüksek bağırdın, cümlenin geri kalanı sakin. Dikkatimi çekmek istedin galiba."
 - Never claim certainty about feelings from audio alone.

@@ -35,6 +35,16 @@ Research on speech emotion recognition consistently finds arousal (energy) easy 
 ## 3. Distinguishing anger from excitement
 
 Both are loud, high-pitched and fast. Use:
+- **Which one rose more, pitch or volume.** In an acted test (one Turkish male speaker, same session, vs his calibrated baseline):
+
+  | Emotion | Loudness Δ dB | Pitch Δ st | Other |
+  |---|---|---|---|
+  | Joy / enthusiasm | +5 to +12 | **+10 to +14** | voice "thins out" |
+  | Anger / annoyance ("yeter artık") | **+12 to +14** | +2 to +7 | voice "hardens" |
+  | Surprise ("Oha") | ~+11 | +9 to +12, **rising** | sudden onset |
+  | Tiredness ("yordu usta") | mixed | falling word ends | slow, long pauses, sighs ("Ufff" at −17 dB, no pitch) |
+
+  Pitch up much more than volume → lean towards joy; volume up much more than pitch → lean towards anger. One speaker, acted emotions: a tendency, not a rule.
 - **Words**: complaints, negations, swearing vs praise, plans, "çok güzel".
 - **Intonation**: anger often has falling, clipped words; excitement more rising contours and laughter.
 - **Context**: what just happened in the conversation (a failed build vs a working feature).
@@ -72,6 +82,8 @@ emotion2vec+ large classifies each 1-6 s phrase into angry, disgusted, fearful, 
 | "...gerçekten o kadar çok heyecanlıyım" | happy 0.80 | ✅ |
 | "Çünkü gerçekten çok heyecanlıyım" | **sad 0.99** | ❌ excited |
 | "Claude diye gördüğüm zaman beni anlayacak" (name shouted) | **angry 0.89** | ❌ calling out, happy |
+
+A second, live test with deliberately acted emotions (12 phrases) went worse: **1 correct, 2 partly correct.** "Harika, grafikler çok iyi" → disgusted 0.85; "Yok abi yeter artık ya" → fearful 0.99; "İyiyim, teşekkür ederim" (calm) → disgusted 0.97. In the same test, loudness and pitch alone separated the emotions well (section 3). That is why the model is off by default (`--emotion` to enable).
 
 Lessons:
 - **Scores are not confidence.** 0.99 can be completely wrong.
