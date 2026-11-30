@@ -16,7 +16,8 @@ from .loudness import to_db
 BLOCK_S = 0.05          # 50 ms blocks
 NOISE_CAL_S = 0.4       # first 0.4 s: measure room noise (speaker hasn't started yet)
 SPEECH_OVER_NOISE_DB = 12.0
-MIN_SPEECH_S = 0.3      # ignore coughs/clicks shorter than this
+SPEECH_FLOOR_DBFS = -60.0  # never treat anything quieter as speech, however silent the room
+MIN_SPEECH_S = 0.3      # speech must last this long *without a break* to count as started
 
 
 @dataclass
@@ -33,17 +34,18 @@ class SilenceDetector:
 
     elapsed: float = 0.0
     noise_db: float | None = None
-    speech_s: float = 0.0
+    speech_s: float = 0.0   # total speech time
+    run_s: float = 0.0      # current uninterrupted speech run
     quiet_s: float = 0.0
+    started: bool = False
     reason: str | None = None
     _cal: list[float] = field(default_factory=list)
 
-    @property
-    def started(self) -> bool:
-        return self.speech_s >= MIN_SPEECH_S
-
     def threshold(self) -> float:
-        return (self.noise_db if self.noise_db is not None else -60.0) + SPEECH_OVER_NOISE_DB
+        # In a very quiet room (noise suppression: ~-90 dBFS) noise + 12 dB would
+        # let keyboard clicks count as speech, so the threshold has a floor.
+        noise = self.noise_db if self.noise_db is not None else -80.0
+        return max(noise + SPEECH_OVER_NOISE_DB, SPEECH_FLOOR_DBFS)
 
     def feed(self, block: np.ndarray) -> bool:
         """Returns True when recording should stop (see .reason)."""
@@ -59,8 +61,12 @@ class SilenceDetector:
 
         if level > self.threshold():
             self.speech_s += self.block_s
+            self.run_s += self.block_s
             self.quiet_s = 0.0
+            if self.run_s >= MIN_SPEECH_S - 1e-9:
+                self.started = True
         else:
+            self.run_s = 0.0
             self.quiet_s += self.block_s
 
         if self.started and self.quiet_s >= self.silence_s:
@@ -72,13 +78,37 @@ class SilenceDetector:
         return self.reason is not None
 
 
-def beep(freq: float = 880.0, dur: float = 0.12, sr: int = 16_000) -> None:
-    """Short tone so the speaker knows when to start/stop talking."""
+WAKE_S = 0.25  # silence first: idle sound cards swallow the first ~0.1-0.2 s
+
+
+def _tone(freq: float, dur: float, sr: int) -> np.ndarray:
+    t = np.arange(int(dur * sr)) / sr
+    env = np.minimum(1.0, np.minimum(t, dur - t) / 0.02)  # 20 ms fade in/out, no clicks
+    return 0.35 * np.sin(2 * np.pi * freq * t) * env
+
+
+def beep(freq: float = 880.0, dur: float = 0.4, sr: int = 16_000) -> None:
+    """Single tone, preceded by silence so a sleeping sound card wakes up."""
     import sounddevice as sd
 
-    t = np.arange(int(dur * sr)) / sr
-    tone = 0.2 * np.sin(2 * np.pi * freq * t) * np.hanning(t.size)
-    sd.play(tone.astype(np.float32), sr, blocking=True)
+    sig = np.concatenate([np.zeros(int(WAKE_S * sr)), _tone(freq, dur, sr)])
+    sd.play(sig.astype(np.float32), sr, blocking=True)
+
+
+def cue(kind: str, sr: int = 16_000) -> None:
+    """Start cue: rising two-note "di-dit". Stop cue: falling "dit-di".
+
+    A 0.12 s beep was inaudible in a real test (sound card waking from idle),
+    so cues are longer and start after a short silence.
+    """
+    import sounddevice as sd
+
+    low, high = 660.0, 990.0
+    notes = (low, high) if kind == "start" else (high, low)
+    gap = np.zeros(int(0.06 * sr))
+    sig = np.concatenate([np.zeros(int(WAKE_S * sr)), _tone(notes[0], 0.18, sr), gap,
+                          _tone(notes[1], 0.28, sr)])
+    sd.play(sig.astype(np.float32), sr, blocking=True)
 
 
 def record(out: str | Path, *, silence_s: float = 1.5, start_timeout_s: float = 10.0,
@@ -96,7 +126,7 @@ def record(out: str | Path, *, silence_s: float = 1.5, start_timeout_s: float = 
     chunks: list[np.ndarray] = []
 
     if beeps:
-        beep(880)
+        cue("start")
     with sd.InputStream(samplerate=sr, channels=1, dtype="float32", blocksize=block,
                         device=device) as stream:
         while True:
@@ -106,7 +136,7 @@ def record(out: str | Path, *, silence_s: float = 1.5, start_timeout_s: float = 
             if det.feed(mono):
                 break
     if beeps:
-        beep(660)
+        cue("stop")
 
     y = np.concatenate(chunks)
     # Trim the trailing silence that triggered the stop, keep 0.3 s of tail.

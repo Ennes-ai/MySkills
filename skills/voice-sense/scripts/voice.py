@@ -21,7 +21,9 @@ from pathlib import Path
 
 HOME = Path(os.environ.get("AUDIOCORE_HOME") or Path.home() / ".audiocore")
 PYTHON_FILE = HOME / "python.txt"
-MIN_CALIBRATION_SPEECH_S = 8.0
+MIN_CALIBRATION_SPEECH_S = 8.0  # below this: saved, with a warning
+MIN_SAVE_SPEECH_S = 3.0         # below this: refused
+MIN_LEVEL_DBFS = -55.0          # quieter than this is not usable speech
 
 
 def _reexec_with_audiocore_python() -> None:
@@ -122,6 +124,36 @@ def _baseline_summary() -> str:
         return "unknown (audiocore missing)"
 
 
+def cmd_meter(args) -> int:
+    """Microphone check: list inputs, then show the level every 0.5 s."""
+    import numpy as np
+    import sounddevice as sd
+
+    default_in = sd.default.device[0]
+    print("input devices:")
+    seen = set()
+    for i, d in enumerate(sd.query_devices()):
+        if d["max_input_channels"] > 0 and d["name"] not in seen:
+            seen.add(d["name"])
+            mark = "*" if i == default_in else " "
+            print(f" {mark} [{i}] {d['name']}")
+    sr, step = 16_000, 0.5
+    print(f"\nrecording {args.seconds:.0f} s from the default input (*) ...")
+    y = sd.rec(int(args.seconds * sr), samplerate=sr, channels=1, dtype="float32",
+               device=args.device)
+    sd.wait()
+    y = y[:, 0]
+    n = int(step * sr)
+    for k in range(0, y.size - n + 1, n):
+        rms = float(np.sqrt(np.mean(np.square(y[k:k + n], dtype=np.float64))))
+        db = 20 * np.log10(max(rms, 1e-10))
+        bar = "#" * max(0, int((db + 80) / 2))
+        print(f"{k / sr:4.1f}s {db:6.1f} dBFS {bar}")
+    peak = float(np.abs(y).max())
+    print(f"peak sample: {peak:.4f}  (speech usually peaks above 0.05; all ~0 = muted or blocked)")
+    return 0
+
+
 def cmd_setup(args) -> int:
     py = Path(args.python).resolve()
     ok = subprocess.run([str(py), "-c", "import audiocore"], capture_output=True).returncode == 0
@@ -147,12 +179,24 @@ def cmd_calibrate(args) -> int:
             print("error: no speech heard. Check the microphone and try again.", file=sys.stderr)
             return 1
     a = _analyze_file(path, args, use_baseline=False)
+    if not args.file and not args.keep:
+        path.unlink(missing_ok=True)
     speech_s = sum(u.end - u.start for u in a.units)
     b = a.baseline
     b.rate_sps = a.rate_sps
+    problems = []
+    if speech_s < MIN_SAVE_SPEECH_S or not a.transcript:
+        problems.append(f"only {speech_s:.1f} s of recognised speech")
+    if b.level_db < MIN_LEVEL_DBFS:
+        problems.append(f"level {b.level_db:.1f} dBFS is near silence (microphone muted, "
+                        "blocked by privacy settings, or gain too low)")
+    if b.pitch_hz is None:
+        problems.append("no voice pitch found")
+    if problems:
+        print("error: baseline NOT saved: " + "; ".join(problems) + ".\n"
+              "Check the microphone with `voice.py meter`, then try again.", file=sys.stderr)
+        return 1
     saved = b.save()
-    if not args.file and not args.keep:
-        path.unlink(missing_ok=True)
     print(f"baseline saved: {saved}")
     print(f"  level {b.level_db:.1f} dBFS · pitch {b.pitch_hz or 0:.0f} Hz · "
           f"rate {b.rate_sps or 0:.1f} syl/s · {speech_s:.1f} s of speech")
@@ -212,6 +256,11 @@ def main() -> int:
         sp.add_argument("--report-lang", default="tr", choices=["tr", "en"])
 
     sub.add_parser("status").set_defaults(func=cmd_status)
+
+    m = sub.add_parser("meter", help="microphone level check")
+    m.add_argument("--seconds", type=float, default=6)
+    m.add_argument("--device", type=int, default=None, help="input device index from the list")
+    m.set_defaults(func=cmd_meter)
 
     s = sub.add_parser("setup")
     s.add_argument("--python", required=True)

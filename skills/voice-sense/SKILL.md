@@ -66,5 +66,6 @@ Recordings stay on this machine under `~/.audiocore/sessions/` and the audio is 
 ## Troubleshooting
 
 - `error: the audiocore package is not installed` → `pip install -e "packages/audiocore[all]"` from the MySkills repo, then `voice.py setup --python <venv python path>` if it is in a virtualenv.
-- `no speech heard` → wrong microphone or muted; `status` shows the device in use.
+- `no speech heard` or `baseline NOT saved` → run `meter` while the user counts aloud: it lists input devices and prints the level every 0.5 s. Speech should read around -50 to -20 dBFS; ~-90 throughout means muted or blocked by Windows microphone privacy settings.
+- Cues: a rising two-note sound means "start talking", a falling one means "recording stopped". If the user cannot hear them, tell them to start talking as soon as the command runs.
 - Slow first run (~20 s): model loading. A GPU is used automatically when available.

@@ -53,6 +53,27 @@ def test_click_is_not_speech():
     assert det.reason == "no_speech"
 
 
+def test_scattered_clicks_do_not_add_up_to_speech():
+    # Real failure: in a very quiet room, keyboard clicks summed to "0.3 s of
+    # speech", recording started, then stopped before the user said anything.
+    det = SilenceDetector(start_timeout_s=3.0)
+    blocks = [noise()] * 10 + ([speech()] * 2 + [noise()] * 4) * 12  # 4.1 s > timeout
+    run(det, blocks)
+    assert det.reason == "no_speech"
+
+
+def test_very_quiet_room_click_below_floor_is_ignored():
+    det = SilenceDetector(start_timeout_s=2.0)
+    run(det, [noise(0.00003)] * 10 + [noise(0.0005)] * 100)  # -90 dB room, -66 dB rustle
+    assert det.reason == "no_speech"
+
+
+def test_quiet_speaker_is_still_detected():
+    det = SilenceDetector(silence_s=1.0)
+    run(det, [noise(0.00003)] * 10 + [speech(0.008)] * 20 + [noise(0.00003)] * 40)  # ~-45 dBFS voice
+    assert det.reason == "silence"
+
+
 def test_max_duration():
     det = SilenceDetector(max_s=3.0)
     run(det, [noise()] * 10 + [speech()] * 200)
