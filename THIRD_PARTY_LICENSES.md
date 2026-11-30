@@ -1,0 +1,40 @@
+# Third-Party Licenses
+
+This repository's own code is released under the [MIT License](LICENSE).
+
+The skills here depend on the third-party libraries and models listed below. **None of them is copied into this repository.** Users install them separately (via `pip` or on first run), and each one stays under its own license.
+
+_Last checked: 2026-12-01_
+
+## Libraries
+
+| Project | License | Used for |
+|---|---|---|
+| [librosa](https://github.com/librosa/librosa) | ISC | Pitch (pYIN), audio features |
+| [faster-whisper](https://github.com/SYSTRAN/faster-whisper) | MIT | Transcription, word timestamps |
+| [WhisperX](https://github.com/m-bain/whisperX) | BSD-2-Clause | Word-level alignment (optional) |
+| [pyloudnorm](https://github.com/csteinmetz1/pyloudnorm) | MIT | LUFS loudness measurement |
+| [DeepFilterNet](https://github.com/Rikorose/DeepFilterNet) | MIT OR Apache-2.0 | Speech noise reduction |
+| [Demucs](https://github.com/facebookresearch/demucs) | MIT | Voice / music separation |
+| [FFmpeg](https://ffmpeg.org/legal.html) | LGPL-2.1+ / GPL (build-dependent) | Called as an external program, not linked |
+
+## Models (downloaded at runtime, never committed)
+
+| Model | License | Note |
+|---|---|---|
+| [emotion2vec](https://github.com/ddlBoJack/emotion2vec) | No license in repo; Hugging Face card says "other" | Optional. Check the model terms before use. |
+
+## Reference projects
+
+| Project | License | Note |
+|---|---|---|
+| [browser-use/video-use](https://github.com/browser-use/video-use) | MIT | Architecture reference. Any code we adapt keeps its original copyright notice. |
+| [VectCutAPI](https://github.com/sun-guannan/VectCutAPI) | Apache-2.0 | CapCut draft export reference |
+
+## Deliberately avoided
+
+| Project | Reason |
+|---|---|
+| [Parselmouth](https://github.com/YannickJadoul/Parselmouth) | GPL-3.0 would conflict with this repo's MIT license; librosa is used instead. |
+| [pyCapCut](https://github.com/GuanYixuan/pyCapCut) | No license stated, so no reuse rights. Will reconsider if a license is added. |
+| [audeering w2v2 emotion model](https://github.com/audeering/w2v2-how-to) | CC BY-NC-SA 4.0 (non-commercial). |

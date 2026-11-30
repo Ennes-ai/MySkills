@@ -15,6 +15,29 @@ __pycache__/
 # Node
 node_modules/
 
+# Audio / video recordings (privacy: never publish personal voice data)
+*.wav
+*.mp3
+*.m4a
+*.flac
+*.ogg
+*.opus
+*.webm
+*.mp4
+*.mov
+*.mkv
+recordings/
+output/
+
+# Model weights (downloaded at runtime)
+models/
+*.pt
+*.pth
+*.onnx
+*.safetensors
+*.bin
+*.ckpt
+
 # Secrets / local
 .env
 .env.*
