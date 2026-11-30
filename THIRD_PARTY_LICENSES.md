@@ -18,6 +18,7 @@ _Last checked: 2026-12-01_
 | [Demucs](https://github.com/facebookresearch/demucs) | MIT | Voice / music separation |
 | [FFmpeg](https://ffmpeg.org/legal.html) | LGPL-2.1+ / GPL (build-dependent) | Called as an external program, not linked |
 | [NumPy](https://numpy.org) / [SciPy](https://scipy.org) | BSD-3-Clause | Numerics |
+| [sounddevice](https://github.com/spatialaudio/python-sounddevice) | MIT | Microphone recording |
 | [soundfile](https://github.com/bastibe/python-soundfile) | BSD-3-Clause | Audio file reading |
 | [Matplotlib](https://matplotlib.org) | Matplotlib License (BSD-style) | Plots |
 | NVIDIA cuBLAS / cuDNN (`nvidia-*-cu12` wheels) | NVIDIA proprietary EULA | Optional GPU acceleration, installed by the user via the `gpu` extra |

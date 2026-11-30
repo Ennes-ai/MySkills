@@ -15,6 +15,28 @@ MySkills/
 
 Detaylı rehber: [docs/agent-skills-rehberi.md](docs/agent-skills-rehberi.md)
 
+## Skill'ler
+
+| Skill | Ne yapar | Durum |
+|---|---|---|
+| [voice-sense](skills/voice-sense/SKILL.md) | Ajanın sesini *nasıl* konuştuğunu duymasını sağlar: kelime bazlı bağırma/fısıltı, perde, tonlama, hız | v0.1 |
+| reels-editor | Instagram oyun videoları için ses temizleme, analiz ve CapCut çıktısı | Planlanıyor |
+
+## Kurulum (voice-sense)
+
+```powershell
+git clone https://github.com/Ennes-ai/MySkills.git
+cd MySkills
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -e "packages/audiocore[all]"
+python skills\voice-sense\scripts\voice.py setup --python .venv\Scripts\python.exe
+
+# Skill'i Claude Code'a bağla (tüm projeler):
+New-Item -ItemType Junction -Path "$env:USERPROFILE\.claude\skills\voice-sense" -Target "$PWD\skills\voice-sense"
+```
+
+Sonra Claude Code'da: `/voice-sense` ya da "sesimi dinle". İlk seferde ~20 saniyelik normal konuşmayla kalibrasyon önerilir.
+
 ## Lisans
 
 [MIT](LICENSE). Kullanılan üçüncü taraf kütüphaneler ve lisansları: [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md)

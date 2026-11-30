@@ -1,0 +1,59 @@
+"""SilenceDetector tests: synthetic 50 ms blocks, no microphone needed."""
+
+import numpy as np
+import pytest
+
+from audiocore.mic import BLOCK_S, SilenceDetector
+
+SR = 16_000
+N = int(BLOCK_S * SR)
+
+
+def noise(amp=0.001):
+    return (np.random.default_rng(0).standard_normal(N) * amp).astype(np.float32)
+
+
+def speech(amp=0.1):
+    t = np.arange(N) / SR
+    return (amp * np.sin(2 * np.pi * 150 * t)).astype(np.float32)
+
+
+def run(det, blocks):
+    for i, b in enumerate(blocks):
+        if det.feed(b):
+            return i + 1
+    return None
+
+
+def test_stops_after_speech_then_silence():
+    det = SilenceDetector(silence_s=1.0)
+    blocks = [noise()] * 10 + [speech()] * 20 + [noise()] * 40  # 0.5 s, 1 s speech, 2 s quiet
+    n = run(det, blocks)
+    assert det.reason == "silence"
+    assert n * BLOCK_S == pytest.approx(2.5)  # stops 1 s after speech ends
+
+
+def test_short_pause_inside_speech_does_not_stop():
+    det = SilenceDetector(silence_s=1.0)
+    blocks = [noise()] * 10 + [speech()] * 10 + [noise()] * 10 + [speech()] * 10 + [noise()] * 30
+    run(det, blocks)
+    assert det.reason == "silence"
+    assert det.speech_s == pytest.approx(1.0)
+
+
+def test_times_out_when_nobody_speaks():
+    det = SilenceDetector(start_timeout_s=2.0)
+    run(det, [noise()] * 100)
+    assert det.reason == "no_speech"
+
+
+def test_click_is_not_speech():
+    det = SilenceDetector(start_timeout_s=2.0)
+    run(det, [noise()] * 10 + [speech()] * 2 + [noise()] * 100)  # 0.1 s click
+    assert det.reason == "no_speech"
+
+
+def test_max_duration():
+    det = SilenceDetector(max_s=3.0)
+    run(det, [noise()] * 10 + [speech()] * 200)
+    assert det.reason == "max_duration"

@@ -20,8 +20,9 @@ dependencies = [
 [project.optional-dependencies]
 transcribe = ["faster-whisper>=1.1"]
 plot = ["matplotlib>=3.7"]
+mic = ["sounddevice>=0.4"]
 gpu = ["nvidia-cublas-cu12", "nvidia-cudnn-cu12>=9,<10"]
-all = ["audiocore[transcribe,plot]"]
+all = ["audiocore[transcribe,plot,mic]"]
 dev = ["pytest>=8"]
 
 [project.scripts]

@@ -1,0 +1,70 @@
+---
+name: voice-sense
+description: Hears how the user speaks, not just what. Records the microphone (or reads an audio/video file) and reports per-word loudness relative to the user's normal voice, shouting, whispering, pitch, intonation, speech rate and pauses. Use when the user asks Claude to listen to them, hear their voice or tone, check if they are shouting/whispering/excited, says "sesimi dinle", "beni dinle", "nasıl konuşuyorum", or invokes /voice-sense. Also use to analyse the voice in a recording they share.
+license: MIT
+compatibility: Needs Python with the audiocore package (MySkills repo, packages/audiocore), FFmpeg, and a microphone for live listening. Runs fully offline after the first model download.
+metadata:
+  version: "0.1.0"
+  repo: "https://github.com/Ennes-ai/MySkills"
+---
+
+# voice-sense
+
+Speech-to-text loses everything about *how* something was said. This skill measures it: the script records or loads audio, transcribes it with word timings, and reports each word's loudness and pitch relative to the user's own normal voice. You read the report and interpret it together with the words.
+
+Run every command as:
+
+```
+python "${CLAUDE_SKILL_DIR}/scripts/voice.py" <command> [options]
+```
+
+Use a timeout of at least 180 seconds: recording waits for the user, and the first transcription loads a ~1.6 GB model.
+
+## Workflow
+
+1. **Check setup** (once per session): `status`.
+   - `audiocore: NOT INSTALLED` → show the user the install steps printed by any command, stop.
+   - `baseline: none` → offer calibration (step 2) before judging "louder than usual". You can still listen without it; contrasts *within* a clip remain valid.
+2. **Calibrate** (once per microphone): tell the user in the same message as the command: "Bip sesinden sonra ~20 saniye normal sesinle konuş, bitince sus." Then run `calibrate --lang tr`.
+3. **Listen**: in the same message as the command, tell the user to speak after the beep (they cannot see anything while it records; a second beep marks the end). Run `listen --lang tr`. Add `--plot` when the user wants to see the curve or for coaching.
+4. **Analyse a file** the user shares: `analyze "<path>" --lang tr`. Works on video files too.
+5. **Respond to the content and the delivery together** (see Interpreting). Quote the specific words and numbers that support what you say.
+
+Use `--lang tr` for Turkish speakers, `--lang en` for English; omit it to auto-detect (less reliable on short clips). Add names Whisper might mishear with `--vocab Claude Unity <name>`.
+
+## Reading the report
+
+```
+[ses analizi · 26.8 s · referans: kayıtlı profil (-37.6 dBFS, 115 Hz)]
+metin: "... bunun için gerçekten ... Claude diye ..."
+kelime               zaman    Δ dB    Δ st  şekil     label
+için           11.34-11.64   +16.2   +14.6  düşen     BAĞIRMA, tiz
+Claude         20.74-21.32   +15.3    -2.4  düz       BAĞIRMA
+olacak         19.82-20.18   -11.5       —  düz       fısıltı
+genel: ... · hız 5.4 hece/sn ×1.00 normal · ifade: canlı (σ 4.4 st)
+```
+
+- **Δ dB**: loudness vs the user's normal voice. +6 clearly louder, +10 twice as loud, +12 or more is shouting; negative values are quieter.
+- **Δ st**: pitch vs normal, in semitones. Excitement and shouting raise pitch; ±3 st is clearly audible.
+- **şekil**: intonation across the word: yükselen (rising: question, surprise), düşen (falling: statement, finality), düz.
+- **—** in the pitch column means no voice vibration was found. Quiet + no pitch = whisper.
+- **genel**: overall loudness, LUFS, pitch, speech rate (×1.00 = the user's normal rate) and expressiveness (dümdüz < 2 st < normal < 4 st < canlı).
+- **referans: bu kayıt** means no baseline: judge only contrasts inside the clip, not "louder than usual".
+
+## Interpreting
+
+The numbers measure **energy**, not emotion. Loud + high pitch + fast can be anger *or* excitement; the words, context and conversation decide which. Read [references/interpretation.md](references/interpretation.md) before drawing emotional conclusions.
+
+- State what you measured, then your reading, with appropriate confidence: "'Claude' kelimesinde normalinden 15 dB yüksek bağırdın, cümlenin geri kalanı sakin. Dikkatimi çekmek istedin galiba."
+- Never claim certainty about feelings from audio alone.
+- If the user shouts in frustration, acknowledge it briefly and focus on fixing the problem; do not lecture about tone.
+
+## Privacy
+
+Recordings stay on this machine under `~/.audiocore/sessions/` and the audio is deleted after analysis unless `--keep` is passed. Only the text report reaches the conversation. Never upload recordings or commit them to a repository.
+
+## Troubleshooting
+
+- `error: the audiocore package is not installed` → `pip install -e "packages/audiocore[all]"` from the MySkills repo, then `voice.py setup --python <venv python path>` if it is in a virtualenv.
+- `no speech heard` → wrong microphone or muted; `status` shows the device in use.
+- Slow first run (~20 s): model loading. A GPU is used automatically when available.
