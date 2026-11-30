@@ -22,8 +22,8 @@ def _run(args, *, with_baseline: bool):
     words, language, device = None, args.lang, None
     if not args.no_transcribe:
         from .transcribe import transcribe
-        words, language, device = transcribe(y, sr, language=args.lang,
-                                             model=args.model, device=args.device)
+        words, language, device = transcribe(y, sr, language=args.lang, model=args.model,
+                                             device=args.device, vocab=args.vocab)
     baseline = Baseline.load(args.baseline) if with_baseline and not args.no_baseline else None
     return analyze(y, sr, words=words, language=language, baseline=baseline, device=device)
 
@@ -72,6 +72,9 @@ def main(argv: list[str] | None = None) -> int:
         sp.add_argument("--lang", default=None, help="spoken language, e.g. tr, en (default: auto)")
         sp.add_argument("--model", default="large-v3-turbo", help="Whisper model name")
         sp.add_argument("--device", default="auto", choices=["auto", "cuda", "cpu"])
+        sp.add_argument("--vocab", nargs="*", default=None,
+                        help="names/terms to help recognition, e.g. --vocab Claude Unity Sude "
+                             "(default: Claude AI skill; pass --vocab with no words to disable)")
         sp.add_argument("--no-transcribe", action="store_true",
                         help="skip speech recognition; analyse energy segments only")
 

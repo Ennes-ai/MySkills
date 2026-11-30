@@ -41,13 +41,14 @@ audiocore baseline normal.wav --lang tr
 audiocore analyze clip.wav --lang tr --out out/
 ```
 
-Options: `--no-transcribe` (energy segments only, no Whisper), `--no-baseline` (compare the clip with itself), `--device cpu|cuda|auto`, `--model small` (faster, less accurate), `--report-lang en`.
+Options: `--vocab Claude Unity Sude` (names to help recognition; default `Claude AI skill`, which fixed Turkish speech hearing "Claude" as "Cloud"), `--no-transcribe` (energy segments only, no Whisper), `--no-baseline` (compare the clip with itself), `--device cpu|cuda|auto`, `--model small` (faster, less accurate), `--report-lang en`.
 
 ## How it measures
 
 | Measure | Method | Why |
 |---|---|---|
 | Loudness | RMS level in 25 ms frames (dBFS); a word's level = 90th percentile of its *speech* frames | Robust to imprecise word boundaries |
+| Whisper | Quiet word with no pitch at all | Whispering has no vocal-fold vibration |
 | Relative loudness | Δ dB vs the speaker's baseline | Microphones give dBFS, not real-world dB SPL; relative values work on any mic |
 | Pitch | librosa pYIN, 65–600 Hz, in semitones vs baseline | Semitones match how pitch changes are heard |
 | Intonation | Pitch slope across each word | Rising (question, surprise) vs falling (statement) |
@@ -69,5 +70,6 @@ The tests use synthetic tones whose true level and pitch are known (e.g. doublin
 ## Limitations (v0.1)
 
 - No emotion model yet: loudness/pitch/rate describe *energy*, not whether it is anger or joy. The agent combines them with the words. An emotion layer is planned.
-- Whisper word timings can be off by a fraction of a second; Turkish timing has not been validated on real recordings yet.
+- Whisper word timings can be off by a fraction of a second. Tested on one real Turkish recording (26 s): normal speech, an excited burst, a whispered phrase and a shouted "Claude" were all labelled as expected.
+- A short word whose vowels the pitch tracker misses can be labelled "whisper" by mistake.
 - First run is slow (~20 s) while models load.

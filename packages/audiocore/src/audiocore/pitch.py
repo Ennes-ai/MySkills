@@ -38,6 +38,20 @@ def semitones(f0_hz: np.ndarray | float, ref_hz: float) -> np.ndarray:
     return 12.0 * np.log2(np.asarray(f0_hz, dtype=float) / ref_hz)
 
 
+def mask_silence(f0: np.ndarray, pitch_times: np.ndarray, frame_times: np.ndarray,
+                 active: np.ndarray) -> np.ndarray:
+    """Set pitch to NaN where there is no speech.
+
+    pYIN sometimes "hears" a pitch (often stuck at FMIN) in background noise
+    during pauses. Only frames the loudness detector marked as speech keep
+    their pitch.
+    """
+    idx = np.clip(np.searchsorted(frame_times, pitch_times), 0, len(active) - 1)
+    out = f0.copy()
+    out[~active[idx]] = np.nan
+    return out
+
+
 def span_pitch(times: np.ndarray, f0: np.ndarray, start: float, end: float
                ) -> tuple[float | None, float | None]:
     """(median_f0_hz, slope_semitones_over_span) for voiced frames in a span.

@@ -96,6 +96,22 @@ def test_loudness_bands(delta, label):
     assert loudness_label(delta) == label
 
 
+def test_quiet_unvoiced_word_is_whisper():
+    # -6 dB alone is only "quiet"; without pitch it is a whisper.
+    assert loudness_label(-6.0, voiced=False) == "whisper"
+    assert loudness_label(-6.0, voiced=True) == "quiet"
+    assert loudness_label(0.0, voiced=False) == "normal"  # e.g. "ş", "s" sounds
+
+
+def test_pitch_in_silence_is_masked():
+    from audiocore.pitch import mask_silence
+    frame_times = np.arange(10) * 0.01
+    active = np.array([True] * 5 + [False] * 5)
+    f0 = np.full(10, 65.0)  # pYIN stuck at FMIN on background noise
+    out = mask_silence(f0, frame_times, frame_times, active)
+    assert np.isfinite(out[:5]).all() and np.isnan(out[5:]).all()
+
+
 def test_turkish_syllables_are_vowels():
     assert count_syllables("merhaba", "tr") == 3
     assert count_syllables("saat", "tr") == 2  # sa-at: two vowels, two syllables

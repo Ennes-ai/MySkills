@@ -39,7 +39,15 @@ TEXT = {
 }
 
 
-def loudness_label(delta_db: float) -> str:
+WHISPER_UNVOICED_DB = -4.0  # an unvoiced word this much below normal is a whisper
+
+
+def loudness_label(delta_db: float, voiced: bool = True) -> str:
+    """voiced=False means no pitch was found in the word. Whispering has no
+    vocal-fold vibration, so a quiet word without pitch is a whisper even if
+    it is not extremely quiet."""
+    if not voiced and delta_db <= WHISPER_UNVOICED_DB:
+        return "whisper"
     for upper, key in LOUDNESS_BANDS:
         if delta_db < upper:
             return key

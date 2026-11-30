@@ -10,7 +10,7 @@ import numpy as np
 from . import labels
 from .baseline import Baseline
 from .loudness import frame_db, integrated_lufs, span_level, speech_segments, speech_threshold
-from .pitch import semitones, span_pitch, track_pitch
+from .pitch import mask_silence, semitones, span_pitch, track_pitch
 
 MIN_PAUSE_S = 0.30
 # Pitch variability (std of semitones across the clip):
@@ -96,6 +96,7 @@ def analyze(y: np.ndarray, sr: int, *, words=None, language: str | None = None,
     p_times, f0 = track_pitch(y, sr)
     segments = speech_segments(times, db)
     active = db > speech_threshold(db)
+    f0 = mask_silence(f0, p_times, times, active)
 
     if words:
         spans = [(w.text, w.start, w.end, w.prob) for w in words]
@@ -136,7 +137,8 @@ def analyze(y: np.ndarray, sr: int, *, words=None, language: str | None = None,
             pitch_hz=round(pitch_hz, 1) if pitch_hz else None,
             pitch_st=round(pitch_st, 1) if pitch_st is not None else None,
             slope_st=round(slope, 1) if slope is not None else None,
-            loudness=labels.loudness_label(delta), pitch=labels.pitch_label(pitch_st),
+            loudness=labels.loudness_label(delta, voiced=pitch_hz is not None),
+            pitch=labels.pitch_label(pitch_st),
             shape=labels.shape_label(slope), prob=round(prob, 2) if prob is not None else None,
         ))
 
