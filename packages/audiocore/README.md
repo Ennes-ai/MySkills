@@ -62,6 +62,10 @@ Options: `--vocab Claude Unity Sude` (names to help recognition; default `Claude
 
 Label thresholds (whisper / quiet / normal / emphasis / loud / shout) are in [`labels.py`](src/audiocore/labels.py) and are starting points to be tuned on real recordings.
 
+## Video review (`audiocore.review`)
+
+Used by the reels-editor skill. Measures, for an edited short video: integrated loudness and true peak (FFmpeg EBU R128), cuts (local peaks of FFmpeg's scene score), narration and background level jumps across each cut (each side limited to its own shot), hard audio edits (sample-step click detector), shots far louder/quieter than typical, voice-vs-background margin, tempo and cut-to-beat offsets (librosa), and a frame sheet with one frame per spoken phrase for visual checking.
+
 ## Tests
 
 ```powershell

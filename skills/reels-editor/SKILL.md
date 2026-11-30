@@ -1,0 +1,54 @@
+---
+name: reels-editor
+description: Reviews short vertical videos (Instagram Reels, TikTok, YouTube Shorts) like an editor would. Measures loudness against the platform target, sound jumps and hard audio edits at cuts, shots much louder or quieter than the rest, voice vs music balance and cut timing against the beat, then checks frame by frame whether the picture matches what the narration says and whether captions work. Use when the user shares an .mp4 to review, asks "bu videoyu incele", "reels'e bak", "geçişler nasıl", "ses dengesi", "altyazı/font", or invokes /reels-editor.
+license: MIT
+compatibility: Needs Python with the audiocore package (MySkills repo, packages/audiocore), FFmpeg on PATH, and Whisper (downloads ~1.6 GB on first run). Runs offline afterwards.
+metadata:
+  version: "0.1.0"
+  repo: "https://github.com/Ennes-ai/MySkills"
+---
+
+# reels-editor
+
+The script measures what can be measured; you judge what needs eyes and taste. Never skip the visual step: half of a good review is whether the picture matches the words.
+
+Run as (several videos at once is fine):
+
+```
+python "${CLAUDE_SKILL_DIR}/scripts/reels.py" review "<video.mp4>" [more.mp4] --lang tr --vocab <names>
+```
+
+Timeout ≥ 300 s per video on first run. Pass game, product and team names to `--vocab` (e.g. `Kratos Unity Bezier`), or Whisper will misspell them.
+
+## Workflow
+
+1. **Run `review`** on every video the user gave.
+2. **Read the report** (format below). Note what is out of range.
+3. **Look at the frame sheet** it prints (`görsel kontrol: .../sheet.png`): one frame from the middle of each spoken phrase, captioned with the phrase. For each: does the picture show what is being said? Is it a dead or empty frame? Are on-screen captions present, readable, correctly spelled, and in a safe area?
+4. **If a cut is flagged**, judge it against the report numbers; open extra frames only when needed (`ffmpeg -ss <t> -i video -frames:v 1 out.jpg`).
+5. **Write the review** using [references/review-criteria.md](references/review-criteria.md): per video, a short verdict, then concrete fixes with timestamps, most impactful first. Separate *measured* findings from *your judgement*.
+
+## Reading the report
+
+```
+ses seviyesi: -24.0 LUFS (✗ hedef -14±1, fark -10.0) · true peak -7.8 dBTP (✓ ≤ -1)
+konuşma: videonun %88'i · metin: "..."
+konuşma-arka plan farkı: +2.6 dB (müzik/efekt konuşmayla yarışıyor; ≥ 10 iyi)
+ritim: ~134 BPM · kesimlerin %25'i vuruşta (±70 ms) (konuşma ağırlıklı: ritim ölçümü zayıf)
+geçişler: 16 görüntü kesimi, 1 tanesinde ses sorunu · 10 kesim kelime ortasında ama ses kesintisiz (sorun değil)
+    3.43s  belirgin ses sıçraması (arka plan +22.9 dB)
+sahne seviyeleri (tipik sahneden ≥6 dB farklı):
+    3.27-  3.77s  +13.2 dB (yüksek)
+```
+
+- **LUFS**: overall loudness. −14 is the common Reels/TikTok target (a de facto standard, not an official Meta number). Far below it, the video sounds weak next to others in the feed.
+- **konuşma-arka plan farkı**: narration level minus the level between words. Below +6 dB, music/game sound competes with the voice. Missing when there is under 1 s of background to measure.
+- **ritim**: only meaningful for music-led videos; for narration-led ones ignore the beat numbers.
+- **geçişler**: a picture cut inside a word is fine when the narration runs on underneath; only *sound* changes are flagged: narration jumping ≥ 5 dB, background jumping ≥ 3 dB, or a hard audio edit (click, no fade).
+- **sahne seviyeleri**: whole shots much louder/quieter than typical; usually inserted meme or stock clips with their own audio.
+
+## Limits
+
+- Captions burned into the picture are not read automatically: check them on the frame sheet.
+- Music mood/fit is taste: give an opinion, label it as such.
+- Videos re-shared via WhatsApp are re-encoded; say so if loudness or quality findings could come from that, and ask for the original export when it matters.

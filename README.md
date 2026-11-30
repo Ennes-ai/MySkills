@@ -20,7 +20,7 @@ Detaylı rehber: [docs/agent-skills-rehberi.md](docs/agent-skills-rehberi.md)
 | Skill | Ne yapar | Durum |
 |---|---|---|
 | [voice-sense](skills/voice-sense/SKILL.md) | Ajanın sesini *nasıl* konuştuğunu duymasını sağlar: kelime bazlı bağırma/fısıltı, perde, tonlama, hız | v0.1 |
-| reels-editor | Instagram oyun videoları için ses temizleme, analiz ve CapCut çıktısı | Planlanıyor |
+| [reels-editor](skills/reels-editor/SKILL.md) | Reels/TikTok/Shorts videolarını editör gözüyle inceler: LUFS, geçişlerdeki ses sıçramaları ve sert kesimler, konuşma-müzik dengesi, vuruş uyumu, cümle-görüntü uyumu ve altyazılar | v0.1 (inceleme) |
 
 ## Kurulum (voice-sense)
 
@@ -36,6 +36,14 @@ New-Item -ItemType Junction -Path "$env:USERPROFILE\.claude\skills\voice-sense" 
 ```
 
 Sonra Claude Code'da: `/voice-sense` ya da "sesimi dinle". İlk seferde ~20 saniyelik normal konuşmayla kalibrasyon önerilir.
+
+reels-editor aynı kurulumu kullanır, sadece bağlantısı ayrı:
+
+```powershell
+New-Item -ItemType Junction -Path "$env:USERPROFILE\.claude\skills\reels-editor" -Target "$PWD\skills\reels-editor"
+```
+
+Sonra: `/reels-editor` ya da "bu videoyu incele" + video yolu.
 
 ## Lisans
 
