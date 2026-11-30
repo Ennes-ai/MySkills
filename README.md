@@ -7,6 +7,8 @@ AI ile geliştirdiğim **Agent Skill**'lerin deposu. Her skill kendi klasöründ
 ```
 MySkills/
 ├── skills/          # Her skill bir klasör: skills/<skill-adi>/SKILL.md
+├── packages/
+│   └── audiocore/   # Ortak ses analiz paketi (kelime bazlı dB, perde, hız)
 ├── templates/       # Yeni skill başlatmak için şablon
 └── docs/            # Araştırma notları ve tasarım rehberi
 ```
