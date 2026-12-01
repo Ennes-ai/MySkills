@@ -62,6 +62,10 @@ Off by default. With `--emotion` (needs FunASR), the report ends with a `duygu i
 
 Treat the model column as a weak hint, never as a verdict: on Turkish speech it is often wrong *with high scores* (the second line above was a happy sentence). Trust a reading only when model, energy and words agree. It adds ~15 s.
 
+### Graphs
+
+`listen --viz` (or `viz [session|file]` afterwards) draws five named graphs into the session's `graphs/` folder, PNG + offline HTML, and prints the numbers behind each: **1 Ses Barkodu** (per-word bars), **2 Ses Yörüngesi** (R³ curve t × ΔL × ΔP), **3 Ses Dağları** (spectrogram surface, level curves, harmonics), **4 Ses Parmak İzi** (density of ΔL × ΔP, highest-density contours, correlation, principal axes), **5 Ses Uçuşu R⁴** (ΔL × ΔP × brightness, time as colour/animation). Graphs 3–5 need the audio: it is kept with `--keep` or `config keep on`. The maths and how to read each: `docs/ses-geometrisi.md` in the MySkills repo. Send the PNGs to the user; mention the HTMLs for rotating.
+
 ## Interpreting
 
 The numbers measure **energy**, not emotion. Loud + high pitch + fast can be anger *or* excitement; the words, context and conversation decide which. One useful acoustic cue, measured on this skill's author: **joy raised pitch most (+10 to +14 st), anger raised volume most (+12 to +14 dB) with pitch only +2 to +7 st.** Read [references/interpretation.md](references/interpretation.md) before drawing emotional conclusions.

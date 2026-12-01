@@ -21,6 +21,7 @@ _Last checked: 2026-12-01_
 | [sounddevice](https://github.com/spatialaudio/python-sounddevice) | MIT | Microphone recording |
 | [soundfile](https://github.com/bastibe/python-soundfile) | BSD-3-Clause | Audio file reading |
 | [Matplotlib](https://matplotlib.org) | Matplotlib License (BSD-style) | Plots |
+| [Plotly](https://github.com/plotly/plotly.py) (plotly.py, plotly.js) | MIT | Interactive 3D graphs; plotly.js is embedded in generated HTML files (on the user's machine, not in this repo) |
 | [PyTorch](https://github.com/pytorch/pytorch) / torchaudio | BSD-3-Clause | Runtime for the emotion model (optional) |
 | [FunASR](https://github.com/modelscope/FunASR) | MIT | Loads and runs emotion2vec+ (optional) |
 | NVIDIA cuBLAS / cuDNN (`nvidia-*-cu12` wheels) | NVIDIA proprietary EULA | Optional GPU acceleration, installed by the user via the `gpu` extra |

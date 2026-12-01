@@ -21,6 +21,20 @@ from pathlib import Path
 
 HOME = Path(os.environ.get("AUDIOCORE_HOME") or Path.home() / ".audiocore")
 PYTHON_FILE = HOME / "python.txt"
+CONFIG_FILE = HOME / "config.json"
+
+
+def _config() -> dict:
+    import json
+    try:
+        return json.loads(CONFIG_FILE.read_text(encoding="utf-8"))
+    except (FileNotFoundError, ValueError):
+        return {}
+
+
+def _keep_audio(args) -> bool:
+    """--keep wins; otherwise the user's saved setting; default: delete (privacy)."""
+    return bool(getattr(args, "keep", False) or _config().get("keep_audio", False))
 MIN_CALIBRATION_SPEECH_S = 8.0  # below this: saved, with a warning
 MIN_SAVE_SPEECH_S = 3.0         # below this: refused
 MIN_LEVEL_DBFS = -55.0          # quieter than this is not usable speech
@@ -233,13 +247,71 @@ def cmd_listen(args) -> int:
         return 1
     a = _analyze_file(path, args)
     _print_report(a, session, args)
+    if getattr(args, "viz", False):
+        _render(a, path, session / "graphs")
     if reason == "max_duration":
         print(f"note: passed the {args.max:.0f} s limit; stopped at the next pause.")
     elif reason == "hard_limit":
         print(f"note: no pause after the {args.max:.0f} s limit; stopped 30 s later, "
               "the last word may be cut.")
-    if not args.keep:
+    if _keep_audio(args):
+        print(f"audio kept: {path}")
+    else:
         path.unlink(missing_ok=True)
+    return 0
+
+
+def _render(a, audio_path: Path | None, out_dir: Path) -> None:
+    from audiocore.viz import render_all
+
+    y = sr = None
+    if audio_path is not None and audio_path.is_file():
+        from audiocore.io import load_audio
+        y, sr = load_audio(audio_path)
+    results = render_all(a, out_dir, y, sr)
+    print(f"\ngraphs: {out_dir}")
+    for name, res in results.items():
+        files = ", ".join(Path(f).name for f in res["files"])
+        print(f"  {name}: {files}")
+        for k, v in res.get("stats", {}).items():
+            print(f"      {k}: {v}")
+    if y is None:
+        print("  (no audio: mountains, fingerprint and flight need the recording; use --keep)")
+
+
+def cmd_viz(args) -> int:
+    """Graphs for a session folder (uses its clip.wav) or any audio/video file."""
+    _need_audiocore()
+    target = Path(args.target) if args.target else _latest_session()
+    if target is None:
+        print("error: no session found; record with `listen --keep` first.", file=sys.stderr)
+        return 1
+    audio = target / "clip.wav" if target.is_dir() else target
+    if not audio.is_file():
+        print(f"error: no audio in {target}. The recording was deleted; "
+              "record again with `listen --keep` (or `config keep on`).", file=sys.stderr)
+        return 1
+    a = _analyze_file(audio, args)
+    out = (target if target.is_dir() else HOME / "graphs" / target.stem) / "graphs"
+    _render(a, audio, out)
+    return 0
+
+
+def _latest_session() -> Path | None:
+    sessions = sorted((HOME / "sessions").glob("*"), reverse=True) if (HOME / "sessions").is_dir() else []
+    return next((s for s in sessions if (s / "clip.wav").is_file()), None)
+
+
+def cmd_config(args) -> int:
+    import json
+    cfg = _config()
+    if args.setting == "keep":
+        if args.value is not None:
+            cfg["keep_audio"] = args.value == "on"
+            HOME.mkdir(parents=True, exist_ok=True)
+            CONFIG_FILE.write_text(json.dumps(cfg, indent=2), encoding="utf-8")
+        state = "on (recordings are kept)" if cfg.get("keep_audio") else "off (recordings deleted after analysis)"
+        print(f"keep: {state} · {CONFIG_FILE}")
     return 0
 
 
@@ -300,8 +372,21 @@ def main() -> int:
                     help="stop after this many seconds of silence (default 2.5)")
     li.add_argument("--wait", type=float, default=15, help="give up if no speech starts in time")
     li.add_argument("--plot", action="store_true")
-    li.add_argument("--keep", action="store_true", help="keep the audio (deleted by default)")
+    li.add_argument("--keep", action="store_true",
+                    help="keep the audio (default: deleted, unless `config keep on`)")
+    li.add_argument("--viz", action="store_true",
+                    help="also draw all five named graphs (needs the plotly package)")
     li.set_defaults(func=cmd_listen)
+
+    v = sub.add_parser("viz", help="draw the five named graphs for a recording")
+    speech_opts(v)
+    v.add_argument("target", nargs="?", help="session folder or audio/video file (default: latest kept session)")
+    v.set_defaults(func=cmd_viz)
+
+    cf = sub.add_parser("config", help="local settings")
+    cf.add_argument("setting", choices=["keep"])
+    cf.add_argument("value", nargs="?", choices=["on", "off"])
+    cf.set_defaults(func=cmd_config)
 
     an = sub.add_parser("analyze")
     speech_opts(an)
