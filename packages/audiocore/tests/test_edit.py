@@ -130,3 +130,28 @@ def test_card_floats_a_screenshot_without_border(tmp_path):
     x0, y0, x1, y1 = info["box"]
     assert y1 - y0 <= int(1920 * 0.38) + 1                         # height capped
     assert np.asarray(img)[y0 + 5, (x0 + x1) // 2][:3].tolist() == [20, 22, 30]   # no white border
+
+
+@ffmpeg
+def test_capcut_export_resolves(tmp_path):
+    """Export a tiny rendered plan with the repo's CapCut template; every ref and file must resolve."""
+    from pathlib import Path
+    from audiocore.edit.capcut import export, check_draft
+    from audiocore.edit.render import build, build_dir
+    tpl = Path(__file__).resolve().parents[3] / "skills/reels-editor/capcut/template_capcut9.json"
+    if not tpl.is_file():
+        pytest.skip("no CapCut template")
+    _ff("-f", "lavfi", "-i", "testsrc2=s=1080x1920:r=30:d=2", "-f", "lavfi", "-i", "sine=f=300:d=2",
+        "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", "-shortest", str(tmp_path / "v.mp4"))
+    (tmp_path / "plan.json").write_text(json.dumps({"name": "cc", "clips": [{"src": "v.mp4", "dur": 1.5}],
+        "layers": [{"type": "caption", "text": "a", "from": 0, "to": 1}]}), encoding="utf-8")
+    plan = load_plan(tmp_path / "plan.json")
+    check(plan, STYLE)
+    out = tmp_path / "cc.mp4"
+    build(plan, STYLE, out, draft=True, log=lambda *a: None)
+    d = export(plan, build_dir(out), tpl, tmp_path / "drafts", portable=True)
+    assert check_draft(d) == []
+    content = json.loads((d / "draft_content.json").read_text(encoding="utf-8"))
+    project = json.loads((d / "Timelines" / "project.json").read_text(encoding="utf-8"))
+    assert content["id"] == project["main_timeline_id"]       # CapCut refuses the draft otherwise
+    assert "__DRAFT_ROOT__" in (d / "draft_meta_info.json").read_text(encoding="utf-8")

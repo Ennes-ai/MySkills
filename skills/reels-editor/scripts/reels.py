@@ -185,6 +185,58 @@ def cmd_qa(args) -> int:
     return 0
 
 
+def cmd_capcut(args) -> int:
+    """Rendered plan -> CapCut draft (portable zip for another computer, or installed here)."""
+    import zipfile
+    from audiocore.edit.capcut import check_draft, export
+    from audiocore.edit.plan import check, load_plan
+    from audiocore.edit.render import build_dir
+    from audiocore.edit.style import load_style
+
+    plan = load_plan(args.plan)
+    errors, _ = check(plan, load_style(_style_dir(plan)))
+    if errors:
+        print("\n".join(errors), file=sys.stderr)
+        return 1
+    out_video = Path(plan["_base"]) / f"{_slug(plan['name'])}.mp4"
+    bdir = build_dir(out_video)
+    if not (bdir / "layers").is_dir():
+        print(f"error: render the plan first (reels.py render {args.plan})", file=sys.stderr)
+        return 1
+    template = SKILL_DIR / "capcut" / "template_capcut9.json"
+    name = _slug(plan["name"])
+    if args.install:            # this computer's CapCut, absolute paths
+        root = (Path(os.environ.get("LOCALAPPDATA", "")) / "CapCut/User Data/Projects/com.lveditor.draft"
+                if sys.platform == "win32" else Path.home() / "Movies/CapCut/User Data/Projects/com.lveditor.draft")
+        d = export(plan, bdir, template, root, portable=False, name=name)
+        print(f"kuruldu: {d}  (CapCut kapalıyken kurulmalı; açıksa yeniden başlat)")
+    else:                       # portable: media inside, placeholder paths, Mac install script
+        pkg = Path(plan["_base"]) / f"{name}_capcut"
+        if pkg.exists():
+            import shutil
+            shutil.rmtree(pkg)
+        d = export(plan, bdir, template, pkg, portable=True, name=name)
+        script = pkg / "CapCut'a_kur.command"
+        script.write_text((SKILL_DIR / "capcut" / "mac_install.command.tpl").read_text(encoding="utf-8")
+                          .replace("__NAME__", name), encoding="utf-8", newline="\n")
+        (pkg / "OKU_mac.txt").write_text((SKILL_DIR / "capcut" / "OKU_mac.txt.tpl").read_text(encoding="utf-8")
+                                         .replace("__NAME__", name), encoding="utf-8")
+        zpath = pkg.with_suffix(".zip")
+        with zipfile.ZipFile(zpath, "w") as z:
+            for f in sorted(pkg.rglob("*")):
+                if f.is_file():
+                    zi = zipfile.ZipInfo.from_file(f, f.relative_to(pkg.parent).as_posix())
+                    zi.create_system = 3            # unix mode bits: keeps the script executable on a Mac
+                    zi.external_attr = (0o100755 if f.suffix == ".command" else 0o100644) << 16
+                    zi.compress_type = (zipfile.ZIP_STORED if f.suffix.lower() in (".mp4", ".mov", ".png", ".wav")
+                                        else zipfile.ZIP_DEFLATED)
+                    z.writestr(zi, f.read_bytes())
+        print(f"taşınabilir proje: {zpath}")
+    problems = check_draft(d)
+    print("kontrol: " + ("tamam" if not problems else "; ".join(problems)))
+    return 0 if not problems else 1
+
+
 def main() -> int:
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
@@ -223,6 +275,11 @@ def main() -> int:
     b.add_argument("--draft", action="store_true", help="fast, lower-quality encode for checking")
     b.add_argument("--check", action="store_true", help="validate and lint the plan only")
     b.set_defaults(func=cmd_render)
+
+    k = sub.add_parser("capcut", help="rendered plan -> editable CapCut project (zip for a Mac, or --install here)")
+    k.add_argument("plan")
+    k.add_argument("--install", action="store_true", help="install into this computer's CapCut instead")
+    k.set_defaults(func=cmd_capcut)
 
     q = sub.add_parser("qa", help="frame grid + loudness check of a finished video")
     q.add_argument("video")

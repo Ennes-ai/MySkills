@@ -221,6 +221,9 @@ def build(plan: dict, style: dict, out: Path, draft: bool = False, log=print) ->
     else:
         agraph = "[0:a]anull[mix]"
     ln = measure_loudnorm(inputs, agraph, work / "measure.txt", style)
+    # the gain loudnorm applies, so exports (CapCut) can reproduce the level with plain volumes
+    (work / "audio_norm.json").write_text(json.dumps(
+        {"input_i": float(ln["input_i"]) if ln else None, "target": au["target_lufs"]}))
     if ln:
         anorm = (f"[mix]loudnorm=I={au['target_lufs']}:TP={au['true_peak']}:LRA=20"
                  f":measured_I={ln['input_i']}:measured_TP={ln['input_tp']}:measured_LRA={ln['input_lra']}"
