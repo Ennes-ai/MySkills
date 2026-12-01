@@ -20,7 +20,15 @@ python "${CLAUDE_SKILL_DIR}/scripts/reels.py" review "<video.mp4>" [more.mp4] --
 
 Timeout ≥ 300 s per video on first run. Pass game, product and team names to `--vocab` (e.g. `Kratos Unity Bezier`), or Whisper will misspell them.
 
-## Workflow
+For **raw narration or an unedited take**, find cut points instead:
+
+```
+python "${CLAUDE_SKILL_DIR}/scripts/reels.py" cuts "<video-or-audio>" --lang tr --vocab <names> [--render]
+```
+
+It lists clean cut points (scored, with CapCut timecodes), pauses to tighten (with total time saved), and filler words (listed, never auto-removed), and writes `kesim_listesi.txt` for the editor. `--render` makes a tightened preview. How it works: [references/cut-points.md](references/cut-points.md). Offer the cut list file to the user; summarise the strongest cuts and the time saved.
+
+## Workflow (review)
 
 1. **Run `review`** on every video the user gave.
 2. **Read the report** (format below). Note what is out of range.

@@ -77,6 +77,43 @@ def cmd_review(args) -> int:
     return status
 
 
+def cmd_cuts(args) -> int:
+    """Cut points, pause tightening and filler words from the narration."""
+    from audiocore.cutpoints import plan_cuts, render_tightened, to_cut_list, to_text
+    from audiocore.io import load_audio
+    from audiocore.transcribe import transcribe
+    from audiocore.video import probe
+
+    path = Path(args.video)
+    if not path.is_file():
+        print(f"error: file not found: {path}", file=sys.stderr)
+        return 1
+    info = probe(path)
+    fps = info.fps or 30.0
+    y, sr = load_audio(path)
+    words, language, _ = transcribe(y, sr, language=args.lang, vocab=args.vocab)
+    plan = plan_cuts(y, sr, words, language=language)
+
+    out = HOME / "reels" / _slug(path.stem)
+    out.mkdir(parents=True, exist_ok=True)
+    text = to_text(plan, fps)
+    (out / "cuts.txt").write_text(text, encoding="utf-8")
+    (out / "kesim_listesi.txt").write_text(to_cut_list(plan, fps), encoding="utf-8")
+    (out / "cuts.json").write_text(json.dumps(asdict(plan), ensure_ascii=False, indent=2), encoding="utf-8")
+    print(text)
+    print(f"\nkesim listesi (CapCut için): {out / 'kesim_listesi.txt'}")
+
+    if args.render:
+        if not plan.trims:
+            print("render: nothing to tighten, no long pauses.")
+        else:
+            has_video = info.width > 0
+            target = out / (f"{_slug(path.stem)}_sikilastirilmis" + (".mp4" if has_video else ".m4a"))
+            render_tightened(path, target, plan.keep, has_video=has_video)
+            print(f"önizleme ({plan.duration:.1f} → {plan.duration - plan.saved_s:.1f} s): {target}")
+    return 0
+
+
 def main() -> int:
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
@@ -92,6 +129,14 @@ def main() -> int:
     r.add_argument("--vocab", nargs="*", default=None,
                    help="names Whisper might mishear, e.g. Kratos Unity (default: Claude AI skill)")
     r.set_defaults(func=cmd_review)
+
+    c = sub.add_parser("cuts", help="cut points, long pauses and filler words from the narration")
+    c.add_argument("video", help="video or audio file with narration")
+    c.add_argument("--lang", default=None, help="spoken language, e.g. tr (default: auto)")
+    c.add_argument("--vocab", nargs="*", default=None, help="names Whisper might mishear")
+    c.add_argument("--render", action="store_true",
+                   help="also write a preview with long pauses shortened (30 ms fades at joins)")
+    c.set_defaults(func=cmd_cuts)
 
     args = p.parse_args()
     try:

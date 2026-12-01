@@ -66,6 +66,10 @@ Label thresholds (whisper / quiet / normal / emphasis / loud / shout) are in [`l
 
 Used by the reels-editor skill. Measures, for an edited short video: integrated loudness and true peak (FFmpeg EBU R128), cuts (local peaks of FFmpeg's scene score), narration and background level jumps across each cut (each side limited to its own shot), hard audio edits (sample-step click detector), shots far louder/quieter than typical, voice-vs-background margin, tempo and cut-to-beat offsets (librosa), and a frame sheet with one frame per spoken phrase for visual checking.
 
+## Cut points (`audiocore.cutpoints`)
+
+Finds inaudible cut points in narration (pauses from audio energy, scored by pause length, silence depth and punctuation), long pauses to tighten, and filler words; renders a tightened preview with 30 ms fades. Used by `reels.py cuts`.
+
 ## Tests
 
 ```powershell
