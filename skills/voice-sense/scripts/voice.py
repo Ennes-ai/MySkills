@@ -234,7 +234,10 @@ def cmd_listen(args) -> int:
     a = _analyze_file(path, args)
     _print_report(a, session, args)
     if reason == "max_duration":
-        print(f"note: stopped at the {args.max:.0f} s limit.")
+        print(f"note: passed the {args.max:.0f} s limit; stopped at the next pause.")
+    elif reason == "hard_limit":
+        print(f"note: no pause after the {args.max:.0f} s limit; stopped 30 s later, "
+              "the last word may be cut.")
     if not args.keep:
         path.unlink(missing_ok=True)
     return 0
@@ -290,7 +293,8 @@ def main() -> int:
 
     li = sub.add_parser("listen")
     speech_opts(li)
-    li.add_argument("--max", type=float, default=60, help="max seconds (default 60)")
+    li.add_argument("--max", type=float, default=180,
+                    help="soft limit in seconds: after it, stops at the next pause (default 180)")
     # 2.5 s, not 1.5 s: in a real test a 1.5 s thinking pause cut the user off mid-sentence.
     li.add_argument("--silence", type=float, default=2.5,
                     help="stop after this many seconds of silence (default 2.5)")

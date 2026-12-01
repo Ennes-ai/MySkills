@@ -74,7 +74,17 @@ def test_quiet_speaker_is_still_detected():
     assert det.reason == "silence"
 
 
-def test_max_duration():
+def test_limit_waits_for_a_pause_instead_of_cutting_a_word():
+    # Real failure: a 90 s hard limit cut the speaker mid-sentence.
     det = SilenceDetector(max_s=3.0)
-    run(det, [noise()] * 10 + [speech()] * 200)
+    blocks = [noise()] * 10 + [speech()] * 70 + [noise()] * 20  # speaks until 4.0 s, then pauses
+    n = run(det, blocks)
     assert det.reason == "max_duration"
+    assert n * BLOCK_S == pytest.approx(4.0 + 0.4)  # past the limit, ended at the pause
+
+
+def test_hard_limit_if_speaker_never_pauses():
+    det = SilenceDetector(max_s=3.0, hard_extra_s=2.0)
+    n = run(det, [noise()] * 10 + [speech()] * 200)
+    assert det.reason == "hard_limit"
+    assert n * BLOCK_S == pytest.approx(5.0)

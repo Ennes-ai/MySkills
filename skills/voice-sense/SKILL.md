@@ -26,7 +26,7 @@ Use a timeout of at least 180 seconds: recording waits for the user, and the fir
    - `audiocore: NOT INSTALLED` → show the user the install steps printed by any command, stop.
    - `baseline: none` → offer calibration (step 2) before judging "louder than usual". You can still listen without it; contrasts *within* a clip remain valid.
 2. **Calibrate** (once per microphone): tell the user in the same message as the command: "Bip sesinden sonra ~20 saniye normal sesinle konuş, bitince sus." Then run `calibrate --lang tr`.
-3. **Listen**: in the same message as the command, tell the user to speak after the beep (they cannot see anything while it records; a second beep marks the end). Run `listen --lang tr`. Recording stops after 2.5 s of silence (`--silence` to change). Add `--plot` when the user wants to see the curve or for coaching.
+3. **Listen**: in the same message as the command, tell the user to speak after the beep (they cannot see anything while it records; a second beep marks the end). Run `listen --lang tr`. Recording stops after 2.5 s of silence (`--silence` to change). `--max` (default 180 s) is a soft limit: after it, recording ends at the next short pause, never mid-word. Don't lower it for a user who is thinking aloud. Add `--plot` when the user wants to see the curve or for coaching.
 4. **Analyse a file** the user shares: `analyze "<path>" --lang tr`. Works on video files too.
 5. **Respond to the content and the delivery together** (see Interpreting). Quote the specific words and numbers that support what you say.
 

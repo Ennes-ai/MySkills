@@ -18,18 +18,27 @@ NOISE_CAL_S = 0.4       # first 0.4 s: measure room noise (speaker hasn't starte
 SPEECH_OVER_NOISE_DB = 12.0
 SPEECH_FLOOR_DBFS = -60.0  # never treat anything quieter as speech, however silent the room
 MIN_SPEECH_S = 0.3      # speech must last this long *without a break* to count as started
+EPS = 1e-9              # elapsed time is a running sum of 0.05 s steps: compare with tolerance
 
 
 @dataclass
 class SilenceDetector:
     """Feed it blocks; it says when to stop.
 
-    Stops when: speech was heard and then `silence_s` of quiet followed,
-    or nothing was said for `start_timeout_s`, or `max_s` was reached.
+    Stops when: speech was heard and then `silence_s` of quiet followed
+    ("silence"), or nothing was said for `start_timeout_s` ("no_speech").
+
+    `max_s` is a soft limit: once reached, recording ends at the speaker's
+    next short pause (`tail_pause_s`) instead of cutting a word in half
+    ("max_duration"). A real 90 s recording was cut mid-sentence by the old
+    hard limit. If the speaker never pauses, it stops `hard_extra_s` later
+    ("hard_limit").
     """
     silence_s: float = 2.5  # 1.5 s cut a real speaker off during a thinking pause
     start_timeout_s: float = 10.0
-    max_s: float = 60.0
+    max_s: float = 180.0
+    tail_pause_s: float = 0.4
+    hard_extra_s: float = 30.0
     block_s: float = BLOCK_S
 
     elapsed: float = 0.0
@@ -73,8 +82,11 @@ class SilenceDetector:
             self.reason = "silence"
         elif not self.started and self.elapsed >= self.start_timeout_s:
             self.reason = "no_speech"
-        elif self.elapsed >= self.max_s:
-            self.reason = "max_duration"
+        elif self.elapsed >= self.max_s - EPS:
+            if not self.started or self.quiet_s >= self.tail_pause_s - EPS:
+                self.reason = "max_duration"      # at a pause: nothing is cut
+            elif self.elapsed >= self.max_s + self.hard_extra_s - EPS:
+                self.reason = "hard_limit"        # never paused: last resort
         return self.reason is not None
 
 
@@ -112,11 +124,12 @@ def cue(kind: str, sr: int = 16_000) -> None:
 
 
 def record(out: str | Path, *, silence_s: float = 2.5, start_timeout_s: float = 10.0,
-           max_s: float = 60.0, sr: int = 16_000, beeps: bool = True,
+           max_s: float = 180.0, sr: int = 16_000, beeps: bool = True,
            device: int | str | None = None) -> tuple[Path, str]:
     """Record to a WAV file. Returns (path, stop_reason).
 
-    stop_reason: "silence" (normal), "no_speech", or "max_duration".
+    stop_reason: "silence" (normal), "no_speech", "max_duration" (soft limit,
+    ended at a pause) or "hard_limit" (speaker never paused after the limit).
     """
     import sounddevice as sd
     import soundfile as sf
