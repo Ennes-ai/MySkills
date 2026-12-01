@@ -44,7 +44,7 @@ Both are loud, high-pitched and fast. Use:
   | Surprise ("Oha") | ~+11 | +9 to +12, **rising** | sudden onset |
   | Tiredness ("yordu usta") | mixed | falling word ends | slow, long pauses, sighs ("Ufff" at −17 dB, no pitch) |
 
-  Pitch up much more than volume → lean towards joy; volume up much more than pitch → lean towards anger. One speaker, acted emotions: a tendency, not a rule.
+  **A third test reversed it**: acted anger ("salak mısın", "çok saçma") reached +19 dB *and* +13.5 st, while joy ("gerçekten çok güzel işler başarıyoruz") was +15 dB with only +2.5 to +4 st. So pitch-vs-volume is **not** a usable rule, even for one speaker. Use the words and the context; the acoustics only tell you how much energy there is.
 - **Words**: complaints, negations, swearing vs praise, plans, "çok güzel".
 - **Intonation**: anger often has falling, clipped words; excitement more rising contours and laughter.
 - **Context**: what just happened in the conversation (a failed build vs a working feature).

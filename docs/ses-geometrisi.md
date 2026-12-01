@@ -35,7 +35,7 @@ x = t olduğu için bu aslında f(t) = (ΔL, ΔP) vektör fonksiyonunun **grafi�
 | En uzak kelime | argmax ‖f(w)‖ | heyecan anındaki bir kelime | Kaydın uç noktası |
 | Bölgelerde geçen pay | sevinç: ΔP ≥ 8 · sinir: ΔL ≥ 12, ΔP ≤ 7 | %7 · %10 | Uyarı aşağıda |
 
-**Uyarı.** Kutular bir eğilimdir, duygu değildir. Örnekteki "%10 sinir" tamamen bir isimle yüksek sesle seslenmekten geliyor; kayıtta sinir yok. Kutu "yüksek ama perdesi pek yükselmemiş" demektir, nedenini kelimeler söyler.
+**Uyarı.** Kutular bir eğilimdir, duygu değildir. Aynı konuşmacıyla yapılan üçüncü bir testte desen tersine döndü: oynanan sinir hem ses (+19 dB) hem perde (+13.5 st) olarak yükseldi, sevinç ise çoğunlukla ses olarak yükseldi. Kutular iki testten çıkmıştır; kural değildir. Örnekteki "%10 sinir" tamamen bir isimle yüksek sesle seslenmekten geliyor; kayıtta sinir yok. Kutu "yüksek ama perdesi pek yükselmemiş" demektir, nedenini kelimeler söyler.
 
 ## 3 · Ses Dağları — gerçek bir yüzey: z = S(t, f)
 

@@ -68,7 +68,7 @@ Treat the model column as a weak hint, never as a verdict: on Turkish speech it 
 
 ## Interpreting
 
-The numbers measure **energy**, not emotion. Loud + high pitch + fast can be anger *or* excitement; the words, context and conversation decide which. One useful acoustic cue, measured on this skill's author: **joy raised pitch most (+10 to +14 st), anger raised volume most (+12 to +14 dB) with pitch only +2 to +7 st.** Read [references/interpretation.md](references/interpretation.md) before drawing emotional conclusions.
+The numbers measure **energy**, not emotion. Loud + high pitch + fast can be anger *or* excitement; the words, context and conversation decide which. There is **no reliable acoustic signature** that separates joy from anger: on this skill's author, two tests showed joy raising pitch most and anger raising volume most, and a third showed the opposite (acted anger at +19 dB *and* +13.5 st; joy at +15 dB with only +3 st). Read [references/interpretation.md](references/interpretation.md) before drawing emotional conclusions.
 
 - State what you measured, then your reading, with appropriate confidence: "'Claude' kelimesinde normalinden 15 dB yüksek bağırdın, cümlenin geri kalanı sakin. Dikkatimi çekmek istedin galiba."
 - Never claim certainty about feelings from audio alone.
