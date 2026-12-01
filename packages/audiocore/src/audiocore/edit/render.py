@@ -225,7 +225,10 @@ def build(plan: dict, style: dict, out: Path, draft: bool = False, log=print) ->
         anorm = (f"[mix]loudnorm=I={au['target_lufs']}:TP={au['true_peak']}:LRA=20"
                  f":measured_I={ln['input_i']}:measured_TP={ln['input_tp']}:measured_LRA={ln['input_lra']}"
                  f":measured_thresh={ln['input_thresh']}:offset={ln['target_offset']}:linear=true,"
-                 f"aresample={SR}[a]")
+                 f"aresample={SR},"
+                 # linear loudnorm can't hold the peak ceiling with sharp sfx; a sample-peak
+                 # limiter 2 dB under the target leaves room for inter-sample peaks and AAC overshoot
+                 f"alimiter=limit={10 ** ((au['true_peak'] - 2.0) / 20):.4f}:level=false:attack=1:release=60[a]")
     else:
         anorm = "[mix]anull[a]"
 

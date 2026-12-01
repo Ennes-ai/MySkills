@@ -128,11 +128,11 @@ def meme(layer: dict, style: dict, image_path: Path) -> tuple[Image.Image, dict]
     ms = style["meme"]
     img = _canvas(style)
     W, H = img.size
-    b = ms["border"]
+    b = int(layer.get("border", ms["border"]))
     pic = Image.open(image_path).convert("RGBA")
     inner_w = int(W * float(layer.get("width", ms["width"]))) - 2 * b
     inner_h = int(pic.height * inner_w / pic.width)
-    max_h = int(H * 0.45)
+    max_h = int(H * float(layer.get("max_h", 0.45)))
     if inner_h > max_h:
         inner_w, inner_h = int(inner_w * max_h / inner_h), max_h
     pic = pic.resize((inner_w, inner_h), Image.LANCZOS)
@@ -247,6 +247,8 @@ def render_layer(layer: dict, style: dict, image_path: Path | None = None) -> tu
         return pill(layer, style)
     if t == "meme":
         return meme(layer, style, image_path)
+    if t == "card":     # a screenshot (code, UI, comment) floating over the footage
+        return meme({"border": 0, "width": 0.9, "max_h": 0.6, **layer}, style, image_path)
     if t == "code":
         return code(layer, style)
     if t == "image":
@@ -260,7 +262,7 @@ def safe_zone_issues(info: dict, style: dict, kind: str) -> list[str]:
     s = style["safe"]
     x0, y0, x1, y1 = info["box"]
     out = []
-    if kind in ("caption", "pill", "code", "meme") and y1 > H * (1 - s["bottom"]):
+    if kind in ("caption", "pill", "code", "meme", "card") and y1 > H * (1 - s["bottom"]):
         out.append(f"reaches the bottom {s['bottom']:.0%} (covered by caption/likes UI)")
     if kind in ("caption", "pill") and x1 > W - s["right_px"] and y1 > H * 0.45:
         out.append("runs under the right-side buttons")

@@ -31,7 +31,7 @@ from pathlib import Path
 
 FRAME_ALIASES = {"native": "fill", "phone": "fill", "vcrop": "fill", "crop": "fill"}
 FRAME_MODES = ("fill", "pan", "zoom")
-LAYER_TYPES = ("caption", "pill", "meme", "code", "image")
+LAYER_TYPES = ("caption", "pill", "meme", "card", "code", "image")
 EMOJI = re.compile("[\U0001F300-\U0001FAFF☀-➿\U0001F000-\U0001F2FF]")
 EPS = 1e-3
 
@@ -160,7 +160,7 @@ def check(plan: dict, style: dict, probe=None) -> tuple[list[str], list[str]]:
             errors.append(f"{tag}: from {a} / to {b} invalid")
         elif b > t + EPS:
             warns.append(f"{tag}: ends at {b:.2f} s, video is {t:.2f} s (cut short)")
-        if L["type"] in ("meme", "image") and not resolve(plan, L.get("image", "")).is_file():
+        if L["type"] in ("meme", "card", "image") and not resolve(plan, L.get("image", "")).is_file():
             errors.append(f"{tag}: image not found: {L.get('image')}")
         if L["type"] in ("caption", "pill") and not str(L.get("text", "")).strip():
             errors.append(f"{tag}: empty text")

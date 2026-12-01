@@ -121,3 +121,12 @@ def test_still_image_clip_needs_dur(tmp_path):
     errors, _ = check(plan, STYLE, probe=lambda p: _Info(10.0))
     assert plan["clips"][0]["_image"] and plan["clips"][0]["_has_audio"] is False
     assert errors == ['clip 2: a still image needs "dur"']
+
+
+def test_card_floats_a_screenshot_without_border(tmp_path):
+    pic = tmp_path / "code.png"
+    Image.new("RGB", (1000, 1000), (20, 22, 30)).save(pic)
+    img, info = overlays.render_layer({"type": "card", "image": "x", "y": 0.07, "max_h": 0.38}, STYLE, pic)
+    x0, y0, x1, y1 = info["box"]
+    assert y1 - y0 <= int(1920 * 0.38) + 1                         # height capped
+    assert np.asarray(img)[y0 + 5, (x0 + x1) // 2][:3].tolist() == [20, 22, 30]   # no white border

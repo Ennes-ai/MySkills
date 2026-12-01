@@ -52,6 +52,7 @@ All layers are drawn as 1080×1920 transparent PNGs (see `build/layers/`) and pl
 | `pill` | `text`, `y`: text on a dark rounded pill, for bright backgrounds. |
 | `meme` | `image`, `label` (white with black outline), `y`, `width`. White rounded card near the top. `to` defaults to `from` + 1.3 s. |
 | `code` | `code`, `title`, `y`, `size`. Dark editor card with simple highlighting. Keep lines ≤ 36 characters or the font shrinks below phone-readable size (flagged). |
+| `card` | `image`, `y` (top), `width` (0.9), `max_h` (0.6): a screenshot (code, UI, a comment) floating over the footage with rounded corners and a shadow, no border. Crop it to the panel first. |
 | `image` | `image`, `x`, `y`, `width`: any PNG; a full 1080×1920 PNG is used as is. |
 
 ## Sound
