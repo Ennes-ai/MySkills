@@ -46,3 +46,5 @@ _Last checked: 2026-12-01_
 | [Parselmouth](https://github.com/YannickJadoul/Parselmouth) | GPL-3.0 would conflict with this repo's MIT license; librosa is used instead. |
 | [pyCapCut](https://github.com/GuanYixuan/pyCapCut) | No license stated, so no reuse rights. Will reconsider if a license is added. |
 | [audeering w2v2 emotion model](https://github.com/audeering/w2v2-how-to) | CC BY-NC-SA 4.0 (non-commercial). |
+
+- **Pillow** (HPND / MIT-CMU): overlay drawing in audiocore.edit.

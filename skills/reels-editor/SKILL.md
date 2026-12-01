@@ -1,16 +1,29 @@
 ---
 name: reels-editor
-description: Reviews short vertical videos (Instagram Reels, TikTok, YouTube Shorts) like an editor would. Measures loudness against the platform target, sound jumps and hard audio edits at cuts, shots much louder or quieter than the rest, voice vs music balance and cut timing against the beat, then checks frame by frame whether the picture matches what the narration says and whether captions work. Use when the user shares an .mp4 to review, asks "bu videoyu incele", "reels'e bak", "geçişler nasıl", "ses dengesi", "altyazı/font", or invokes /reels-editor.
+description: Edits and reviews short vertical videos (Instagram Reels, TikTok, YouTube Shorts). Builds a finished 9:16 video from raw footage and a JSON edit plan (framing, hard cuts, captions, meme and code cards, sound effects, -14 LUFS), drafting the plan itself when the user has none; finds clean cut points in narration; and reviews finished videos like an editor (loudness, sound jumps at cuts, voice vs music, picture vs narration, captions). Use when the user shares raw clips or an .mp4, asks "video yap", "kurgula", "bu videoyu incele", "reels'e bak", "geçişler nasıl", "ses dengesi", "altyazı", or invokes /reels-editor.
 license: MIT
 compatibility: Needs Python with the audiocore package (MySkills repo, packages/audiocore), FFmpeg on PATH, and Whisper (downloads ~1.6 GB on first run). Runs offline afterwards.
 metadata:
-  version: "0.1.0"
+  version: "0.2.0"
   repo: "https://github.com/Ennes-ai/MySkills"
 ---
 
 # reels-editor
 
-The script measures what can be measured; you judge what needs eyes and taste. Never skip the visual step: half of a good review is whether the picture matches the words.
+The scripts measure and execute; you decide and judge. You never watch video: you read frame sheets. Never skip the visual step.
+
+## Make a video (raw footage → finished Reel)
+
+1. **Read the style rules** first: `~/.audiocore/style/STYLE_DNA.md` if it exists, else [style/default/STYLE_DNA.md](style/default/STYLE_DNA.md).
+2. **Scan** the footage: `python "${CLAUDE_SKILL_DIR}/scripts/reels.py" scan "<folder or files>" --lang tr --vocab <names>`. Open the frame sheets it lists; note the best moments with their times. Run `cuts` on narration clips to find clean cut points.
+3. **Plan**: if the user brought an edit plan (script, notes, shot list), translate it into `plan.json` faithfully. If not, draft one from the scan following STYLE_DNA (hook, structure, tempo), show the user the timeline in a few lines and adjust before rendering. Format: [references/edit-plan.md](references/edit-plan.md). Save it in the footage's project folder.
+4. **Render**: `python "${CLAUDE_SKILL_DIR}/scripts/reels.py" render "<plan.json>"` (`--check` validates only, `--draft` is faster). Weigh every `!` warning.
+5. **Look** (mandatory): Read every QA sheet it prints. Check readable text, nothing under the red safe-zone lines, no black or empty frames, layers on the right moment. For text size up close: `reels.py qa <video> --at <seconds>`. Fix the plan and re-render until it passes; unchanged clips are reused.
+6. **Hand over** the video with a short list of what you decided. When the user dislikes something, fix it and **add a rule to STYLE_DNA.md** (in `~/.audiocore/style/`; copy the default folder there first) so it does not happen again.
+
+Fonts: captions use the first font found from `style.json` (Nunito Black, then Segoe UI Black / Arial Black). Put custom `.ttf` files in `~/.audiocore/fonts/` or the style folder's `fonts/`.
+
+## Review a finished video
 
 Run as (several videos at once is fine):
 
@@ -28,7 +41,7 @@ python "${CLAUDE_SKILL_DIR}/scripts/reels.py" cuts "<video-or-audio>" --lang tr 
 
 It lists clean cut points (scored, with CapCut timecodes), pauses to tighten (with total time saved), and filler words (listed, never auto-removed), and writes `kesim_listesi.txt` for the editor. `--render` makes a tightened preview. How it works: [references/cut-points.md](references/cut-points.md). Offer the cut list file to the user; summarise the strongest cuts and the time saved.
 
-## Workflow (review)
+### Steps
 
 1. **Run `review`** on every video the user gave.
 2. **Read the report** (format below). Note what is out of range.

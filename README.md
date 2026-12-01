@@ -20,7 +20,7 @@ Detaylı rehber: [docs/agent-skills-rehberi.md](docs/agent-skills-rehberi.md)
 | Skill | Ne yapar | Durum |
 |---|---|---|
 | [voice-sense](skills/voice-sense/SKILL.md) | Ajanın sesini *nasıl* konuştuğunu duymasını sağlar: kelime bazlı bağırma/fısıltı, perde, tonlama, hız | v0.1 |
-| [reels-editor](skills/reels-editor/SKILL.md) | Reels/TikTok/Shorts videolarını editör gözüyle inceler: LUFS, geçişlerdeki ses sıçramaları ve sert kesimler, konuşma-müzik dengesi, vuruş uyumu, cümle-görüntü uyumu ve altyazılar | v0.1 (inceleme) |
+| [reels-editor](skills/reels-editor/SKILL.md) | Ham çekimden kurgu planıyla bitmiş 9:16 video yapar (kadraj, altyazı, meme/kod kartı, -14 LUFS) ve Reels/TikTok/Shorts videolarını editör gözüyle inceler: LUFS, geçişlerdeki ses sıçramaları ve sert kesimler, konuşma-müzik dengesi, vuruş uyumu, cümle-görüntü uyumu ve altyazılar | v0.2 (ham çekimden video yapma: plan.json → render → QA; kesim noktaları; inceleme) |
 
 ## Kurulum (voice-sense)
 

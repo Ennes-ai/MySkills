@@ -2,6 +2,10 @@
 
     python reels.py review VIDEO [--lang tr] [--vocab Kratos Unity]
     python reels.py review VIDEO1 VIDEO2 ...      # several at once
+    python reels.py cuts VIDEO [--render]         # cut points in narration
+    python reels.py scan FOLDER                   # raw footage -> report for planning
+    python reels.py render plan.json [--draft]    # plan -> finished video + QA sheets
+    python reels.py qa VIDEO [--at 3.2 5.0]       # frame grid + loudness check
 
 Prints a compact report and writes report.txt, report.json and sheet.png
 (one frame per spoken phrase) to ~/.audiocore/reels/<video-name>/.
@@ -114,6 +118,73 @@ def cmd_cuts(args) -> int:
     return 0
 
 
+SKILL_DIR = Path(__file__).resolve().parent.parent
+
+
+def _style_dir(plan: dict | None = None) -> Path:
+    """plan's "style" folder > ~/.audiocore/style (personal) > the skill's default."""
+    if plan and plan.get("style"):
+        p = Path(plan["style"])
+        return p if p.is_absolute() else Path(plan["_base"]) / p
+    personal = HOME / "style"
+    return personal if (personal / "style.json").is_file() else SKILL_DIR / "style" / "default"
+
+
+def cmd_scan(args) -> int:
+    """Report + frame sheets for raw footage, for writing an edit plan."""
+    from audiocore.edit.scan import scan
+    out = Path(args.out) if args.out else HOME / "reels" / "scan" / _slug(Path(args.paths[0]).resolve().name)
+    report = scan(args.paths, out, transcribe=not args.no_transcribe, language=args.lang, vocab=args.vocab)
+    print(report.read_text(encoding="utf-8"))
+    print(f"\nrapor: {report}")
+    print(f"stil kuralları: {_style_dir() / 'STYLE_DNA.md'}")
+    return 0
+
+
+def cmd_render(args) -> int:
+    """plan.json -> finished vertical video + QA sheets."""
+    from audiocore.edit.plan import check, load_plan, timeline_text
+    from audiocore.edit.qa import check_output
+    from audiocore.edit.render import build
+    from audiocore.edit.style import load_style
+
+    plan = load_plan(args.plan)
+    style = load_style(_style_dir(plan))
+    errors, warns = check(plan, style)
+    print(timeline_text(plan))
+    print(f"stil: {style.get('_dir')}")
+    for w in warns:
+        print(f"  ! {w}")
+    if errors:
+        for e in errors:
+            print(f"  ✗ {e}", file=sys.stderr)
+        return 1
+    if args.check:
+        print("plan geçerli (render yapılmadı).")
+        return 0
+    out = Path(args.out) if args.out else Path(plan["_base"]) / f"{_slug(plan['name'])}.mp4"
+    res = build(plan, style, out, draft=args.draft)
+    for n in res["layer_notes"]:
+        print(f"  ! {n}")
+    print(check_output(out, style, out.parent / "build" / "qa"))
+    print("\nŞİMDİ: QA ızgaralarını aç ve baştan sona bak (yazı okunuyor mu, kırmızı çizginin altına "
+          "taşan yazı var mı, boş/siyah kare var mı). Bakmadan 'hazır' deme.")
+    return 0
+
+
+def cmd_qa(args) -> int:
+    """QA sheets (and optional full-size stills) for any rendered video."""
+    from audiocore.edit.qa import check_output, still
+    from audiocore.edit.style import load_style
+    path = Path(args.video)
+    style = load_style(_style_dir())
+    out = HOME / "reels" / _slug(path.stem) / "qa"
+    print(check_output(path, style, out))
+    for t in args.at or []:
+        print(f"  kare {t:.2f}s: {still(path, t, out / f'still_{t:06.2f}.png')}")
+    return 0
+
+
 def main() -> int:
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
@@ -137,6 +208,26 @@ def main() -> int:
     c.add_argument("--render", action="store_true",
                    help="also write a preview with long pauses shortened (30 ms fades at joins)")
     c.set_defaults(func=cmd_cuts)
+
+    s = sub.add_parser("scan", help="raw footage -> report + frame sheets, to write an edit plan")
+    s.add_argument("paths", nargs="+", help="video files or folders")
+    s.add_argument("--lang", default=None)
+    s.add_argument("--vocab", nargs="*", default=None)
+    s.add_argument("--no-transcribe", action="store_true", help="skip Whisper (faster)")
+    s.add_argument("--out", default=None, help="output folder (default ~/.audiocore/reels/scan/<name>)")
+    s.set_defaults(func=cmd_scan)
+
+    b = sub.add_parser("render", help="plan.json -> finished vertical video + QA sheets")
+    b.add_argument("plan")
+    b.add_argument("--out", default=None, help="output .mp4 (default: next to the plan)")
+    b.add_argument("--draft", action="store_true", help="fast, lower-quality encode for checking")
+    b.add_argument("--check", action="store_true", help="validate and lint the plan only")
+    b.set_defaults(func=cmd_render)
+
+    q = sub.add_parser("qa", help="frame grid + loudness check of a finished video")
+    q.add_argument("video")
+    q.add_argument("--at", nargs="*", type=float, help="also save full-size frames at these seconds")
+    q.set_defaults(func=cmd_qa)
 
     args = p.parse_args()
     try:

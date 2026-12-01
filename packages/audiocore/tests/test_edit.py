@@ -1,0 +1,113 @@
+"""Edit pipeline: overlays, plan checks and a full render on synthetic media."""
+
+import json
+import shutil
+import subprocess
+
+import numpy as np
+import pytest
+from PIL import Image
+
+from audiocore.edit import overlays
+from audiocore.edit.plan import check, load_plan
+from audiocore.edit.style import load_style
+
+ffmpeg = pytest.mark.skipif(not shutil.which("ffmpeg"), reason="needs ffmpeg")
+STYLE = load_style(None)
+
+
+def _ff(*args):
+    subprocess.run(["ffmpeg", "-nostdin", "-y", "-v", "error", *args], check=True)
+
+
+def test_caption_wraps_to_two_lines_and_highlights():
+    img, info = overlays.caption({"text": "Baltayı fırlatınca geri dönmesi için Bezier eğrisi kullandık",
+                                  "highlight": ["Bezier"]}, STYLE)
+    assert img.size == (1080, 1920) and img.mode == "RGBA"
+    assert info["lines"] <= 2
+    px = np.asarray(img)
+    yellow = (px[..., 0] > 240) & (px[..., 1] > 190) & (px[..., 2] < 60) & (px[..., 3] > 240)
+    assert yellow.sum() > 200          # the highlighted word is drawn in yellow
+    assert overlays.safe_zone_issues(info, STYLE, "caption") == []
+
+
+def test_caption_in_bottom_band_is_flagged():
+    _, info = overlays.caption({"text": "alt", "y": 0.93}, STYLE)
+    assert any("bottom" in s for s in overlays.safe_zone_issues(info, STYLE, "caption"))
+
+
+def test_code_and_meme_cards(tmp_path):
+    img, info = overlays.code({"code": "void Throw() {\n    // geri dön\n    axe.Return(1.5f);\n}",
+                               "title": "Axe.cs"}, STYLE)
+    assert info["box"][2] - info["box"][0] == int(1080 * 0.9)
+    pic = tmp_path / "m.png"
+    Image.new("RGB", (400, 300), (200, 30, 30)).save(pic)
+    img, info = overlays.meme({"label": "STONKS"}, STYLE, pic)
+    x0, y0, x1, y1 = info["box"]
+    assert np.asarray(img)[y0 + 5, (x0 + x1) // 2][:3].tolist() == [255, 255, 255]   # white border
+
+
+class _Info:
+    def __init__(self, duration, has_audio=True):
+        self.duration, self.has_audio, self.width, self.height, self.fps = duration, has_audio, 1920, 1080, 30
+
+
+def test_plan_check_reports_errors_and_style_warnings(tmp_path):
+    src = tmp_path / "a.mp4"
+    src.write_bytes(b"x")
+    (tmp_path / "plan.json").write_text(json.dumps({
+        "clips": [{"src": "a.mp4", "start": 0, "dur": 12, "frame": {"mode": "blur"}},
+                  {"src": "missing.mp4", "dur": 3}],
+        "layers": [{"type": "caption", "text": "selam 🔥", "from": 1, "to": 2},
+                   {"type": "meme", "image": "nope.png", "from": 2}]}), encoding="utf-8")
+    plan = load_plan(tmp_path / "plan.json")
+    errors, warns = check(plan, STYLE, probe=lambda p: _Info(10.0))
+    text = " | ".join(errors)
+    assert "missing.mp4" in text and "blur" in text and "nope.png" in text and "10.00 s" in text
+    assert any("emoji" in w for w in warns) and any("per shot" in w for w in warns)
+    assert plan["layers"][1]["to"] == pytest.approx(2 + STYLE["meme"]["default_dur"])
+
+
+@ffmpeg
+def test_full_render(tmp_path):
+    _ff("-f", "lavfi", "-i", "testsrc2=s=1920x1080:r=30:d=4", "-f", "lavfi", "-i",
+        "sine=f=220:sample_rate=48000:d=4", "-af", "volume=-30dB", "-c:v", "libx264",
+        "-pix_fmt", "yuv420p", "-c:a", "aac", "-shortest", str(tmp_path / "wide.mp4"))
+    _ff("-f", "lavfi", "-i", "testsrc2=s=1080x1920:r=30:d=3", "-c:v", "libx264",
+        "-pix_fmt", "yuv420p", str(tmp_path / "silent.mp4"))                       # no audio
+    _ff("-f", "lavfi", "-i", "sine=f=880:sample_rate=44100:d=0.3", str(tmp_path / "ding.wav"))
+    Image.new("RGB", (500, 400), (40, 120, 220)).save(tmp_path / "meme.png")
+    plan_file = tmp_path / "plan.json"
+    plan_file.write_text(json.dumps({
+        "name": "test",
+        "clips": [
+            {"src": "wide.mp4", "start": 0.5, "dur": 3.0, "frame": {"mode": "pan", "x0": 0, "x1": 1},
+             "sfx": [{"file": "ding.wav", "at": 1.0, "gain_db": -6}]},
+            {"src": "silent.mp4", "dur": 2.0, "frame": {"mode": "zoom", "zoom": 1.3}},
+            {"src": "wide.mp4", "start": 1.0, "dur": 1.5, "frame": {"mode": "fill", "x": 0.2}}],
+        "layers": [
+            {"type": "caption", "text": "İlk deneme", "highlight": "deneme", "from": 0, "to": 2.5},
+            {"type": "meme", "image": "meme.png", "label": "OLDU", "from": 3.2},
+            {"type": "code", "code": "x = 1", "from": 4.6, "to": 6.5, "anim": "none"}]}), encoding="utf-8")
+
+    from audiocore.edit.qa import check_output
+    from audiocore.edit.render import build
+    from audiocore.video import loudness, probe
+
+    plan = load_plan(plan_file)
+    errors, _ = check(plan, STYLE)
+    assert errors == []
+    out = tmp_path / "test.mp4"
+    res = build(plan, STYLE, out, draft=True, log=lambda *a: None)
+    info = probe(out)
+    assert (info.width, info.height) == (1080, 1920)
+    assert info.duration == pytest.approx(6.5, abs=0.1)
+    assert abs(loudness(out)["lufs"] - (-14.0)) < 1.0
+    assert res["clips"][1]["lufs"] is None                  # silent clip did not break anything
+    report = check_output(out, STYLE, tmp_path / "qa")
+    assert "qa_1.png" in report
+
+    # second render reuses the encoded clips
+    msgs = []
+    build(plan, STYLE, out, draft=True, log=msgs.append)
+    assert sum("önbellek" in m for m in msgs) == 3

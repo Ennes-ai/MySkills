@@ -1,0 +1,63 @@
+# Edit plan (plan.json)
+
+The agent writes the plan; `reels.py render` executes it. A change like "the meme half a second later" is one number in the plan, and re-rendering reuses every clip that did not change.
+
+Paths are relative to the plan file. Clip times (`start`, `dur`, `sfx.at`, `patches`) are in the **source clip**; layer times (`from`, `to`) are on the **finished timeline**. `reels.py render plan.json --check` prints the timeline with each clip's start, so you can place layers.
+
+```json
+{
+  "name": "axe-part2",
+  "style": "optional/folder/with/style.json",
+  "clips": [
+    {"src": "raw/R_4.mp4", "start": 0.8, "dur": 6.0, "frame": {"mode": "fill", "x": 0.5}},
+    {"src": "raw/R_6.mp4", "start": 12.0, "dur": 4.5, "frame": {"mode": "pan", "x0": 0.1, "x1": 0.8},
+     "sfx": [{"file": "sfx/boom.wav", "at": 3.3, "gain_db": -2}]},
+    {"src": "raw/map.mp4", "dur": 4.0, "frame": {"mode": "zoom", "zoom": 1.3, "x": 0.6, "y": 0.4},
+     "patches": [{"image": "patch/d1.png", "from": 0.2, "to": 3.0}], "volume_db": -3}
+  ],
+  "layers": [
+    {"type": "caption", "text": "Kratos'un baltasını Unity'de yaptım", "highlight": ["baltasını"], "from": 0, "to": 2.8},
+    {"type": "meme", "image": "memes/stonks.png", "label": "STONKS", "from": 9.3},
+    {"type": "code", "title": "Axe.cs", "code": "void Recall() {\n  t += Time.deltaTime;\n}", "from": 12, "to": 16},
+    {"type": "pill", "text": "Veee hazır", "from": 20, "to": 22},
+    {"type": "image", "image": "comment.png", "from": 0, "to": 3, "x": 0.5, "y": 0.25, "width": 0.8}
+  ],
+  "music": {"file": "music/track.mp3", "gain_db": -22, "start": 0}
+}
+```
+
+## Clips
+
+| Key | Meaning |
+|---|---|
+| `src`, `start`, `dur` | Source file, where to start (s), how long (s). `end` instead of `dur` also works. |
+| `frame.mode` | `fill`: cover 9:16 and crop. `x`/`y` choose the crop position, 0 = left/top, 0.5 = centre, 1 = right/bottom. This is the mode for vertical footage, phone recordings and a vertical slice of 4K landscape footage (`native`, `phone`, `vcrop` are aliases). |
+| | `pan`: crop window glides from `x0` to `x1` with ease-in-out over `dur` (optional `y0`/`y1`). |
+| | `zoom`: slow eased push-in from `zoom0` (1.0) to `zoom` (1.25) towards `x`,`y`. |
+| `gain_db` | Fixed gain instead of automatic levelling (clip → style `clip_lufs`, −17). |
+| `volume_db` | Extra adjustment on top of auto level, e.g. −6 for a loud meme clip. |
+| `mute` | Drop the clip's own sound. |
+| `sfx` | Sound effects at clip time `at`, with `gain_db`. |
+| `patches` | Full-frame transparent PNGs burned in between `from`/`to` (clip time), e.g. a re-typeset dialog line. |
+
+There are no blurred-background or letterbox modes on purpose (style rule).
+
+## Layers
+
+All layers are drawn as 1080×1920 transparent PNGs (see `build/layers/`) and placed with `anim` in: `up` (0.18 s fade + 14 px rise, the default), `pop` (0.12 s + 34 px, the default for memes) or `none`, and a 0.12 s fade out.
+
+| Type | Keys |
+|---|---|
+| `caption` | `text`, `highlight` (word or list, drawn yellow), `y` (block centre, 0-1), `size`. Wraps to ≤ 2 lines; shrinks if needed. |
+| `pill` | `text`, `y`: text on a dark rounded pill, for bright backgrounds. |
+| `meme` | `image`, `label` (white with black outline), `y`, `width`. White rounded card near the top. `to` defaults to `from` + 1.3 s. |
+| `code` | `code`, `title`, `y`, `size`. Dark editor card with simple highlighting. Keep lines ≤ 36 characters or the font shrinks below phone-readable size (flagged). |
+| `image` | `image`, `x`, `y`, `width`: any PNG; a full 1080×1920 PNG is used as is. |
+
+## Sound
+
+Each clip is levelled to −17 LUFS, then limited; sfx are mixed on top; clips are joined with 4-8 ms fades so hard cuts don't click; music (optional) is mixed under and faded out over the last second; the whole mix is brought to −14 LUFS with two-pass loudnorm (linear gain). loudnorm never runs on single clips: on a silent clip it produces NaN.
+
+## Checks
+
+`render` refuses a plan with errors (missing files, times outside the source, unknown modes) and prints style warnings (shot length, total length, emoji, silent video, text in the bottom 18 % or under the right-side buttons, shrunken code). After rendering it measures loudness and writes QA sheets: 2 frames per second, red lines marking the safe-zone edges. Open every sheet before calling the video done.
