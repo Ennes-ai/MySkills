@@ -30,7 +30,7 @@ Paths are relative to the plan file. Clip times (`start`, `dur`, `sfx.at`, `patc
 
 | Key | Meaning |
 |---|---|
-| `src`, `start`, `dur` | Source file, where to start (s), how long (s). `end` instead of `dur` also works. |
+| `src`, `start`, `dur` | Source file, where to start (s), how long (s). `end` instead of `dur` also works. `src` can be a still image (.png/.jpg, e.g. a ready code card); then `dur` is required. |
 | `frame.mode` | `fill`: cover 9:16 and crop. `x`/`y` choose the crop position, 0 = left/top, 0.5 = centre, 1 = right/bottom. This is the mode for vertical footage, phone recordings and a vertical slice of 4K landscape footage (`native`, `phone`, `vcrop` are aliases). |
 | | `pan`: crop window glides from `x0` to `x1` with ease-in-out over `dur` (optional `y0`/`y1`). |
 | | `zoom`: slow eased push-in from `zoom0` (1.0) to `zoom` (1.25) towards `x`,`y`. |

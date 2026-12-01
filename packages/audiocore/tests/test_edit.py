@@ -111,3 +111,13 @@ def test_full_render(tmp_path):
     msgs = []
     build(plan, STYLE, out, draft=True, log=msgs.append)
     assert sum("önbellek" in m for m in msgs) == 3
+
+
+def test_still_image_clip_needs_dur(tmp_path):
+    Image.new("RGB", (1080, 1920), (10, 10, 10)).save(tmp_path / "card.png")
+    (tmp_path / "plan.json").write_text(json.dumps({"clips": [
+        {"src": "card.png", "dur": 3}, {"src": "card.png"}]}), encoding="utf-8")
+    plan = load_plan(tmp_path / "plan.json")
+    errors, _ = check(plan, STYLE, probe=lambda p: _Info(10.0))
+    assert plan["clips"][0]["_image"] and plan["clips"][0]["_has_audio"] is False
+    assert errors == ['clip 2: a still image needs "dur"']

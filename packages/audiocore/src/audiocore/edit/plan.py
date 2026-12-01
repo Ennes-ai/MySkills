@@ -36,8 +36,24 @@ EMOJI = re.compile("[\U0001F300-\U0001FAFF☀-➿\U0001F000-\U0001F2FF]")
 EPS = 1e-3
 
 
+IMAGE_EXT = {".png", ".jpg", ".jpeg", ".webp"}
+
+
 class PlanError(ValueError):
     pass
+
+
+class _StillInfo:
+    """probe()-like info for a still image used as a clip (e.g. a ready code card)."""
+    def __init__(self, path: Path):
+        from PIL import Image
+        with Image.open(path) as im:
+            self.width, self.height = im.size
+        self.duration, self.has_audio, self.fps = float("inf"), False, 0.0
+
+
+def _image_info(path: Path) -> _StillInfo:
+    return _StillInfo(path)
 
 
 def load_plan(path: str | Path) -> dict:
@@ -81,9 +97,13 @@ def check(plan: dict, style: dict, probe=None) -> tuple[list[str], list[str]]:
         if not c.get("src") or not src.is_file():
             errors.append(f"{tag}: source not found: {c.get('src')}")
             continue
+        c["_image"] = src.suffix.lower() in IMAGE_EXT
         if str(src) not in infos:
-            infos[str(src)] = probe(src)
+            infos[str(src)] = _image_info(src) if c["_image"] else probe(src)
         info = infos[str(src)]
+        if c["_image"] and c.get("dur") is None and "end" not in c:
+            errors.append(f"{tag}: a still image needs \"dur\"")
+            continue
         c["_src"], c["_has_audio"] = str(src), bool(info.has_audio)
         c["_w"], c["_h"] = info.width, info.height
         start = float(c.get("start", 0.0))

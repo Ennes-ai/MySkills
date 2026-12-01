@@ -57,9 +57,11 @@ def scan(paths: list[str], out_dir: str | Path, transcribe: bool = True, languag
         if info.has_audio:
             try:
                 ld = loudness(f)
+                if not ld["lufs"] > -70:            # -inf / nan: an empty audio track
+                    raise ValueError("silent")
                 md.append(f"- ses seviyesi: {ld['lufs']:.1f} LUFS · peak {ld['true_peak_dbtp']:.1f} dBTP")
             except (RuntimeError, ValueError, KeyError):
-                md.append("- ses seviyesi: sessiz")
+                md.append("- ses seviyesi: SESSİZ (ses izi var ama boş)")
         try:
             cuts = detect_cuts(f)
             if cuts:

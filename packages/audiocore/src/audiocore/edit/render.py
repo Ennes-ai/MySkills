@@ -98,7 +98,10 @@ def build_clip(plan: dict, c: dict, style: dict, out: Path, draft: bool = False)
     cv, au = style["canvas"], style["audio"]
     W, H, fps = cv["width"], cv["height"], cv["fps"]
     dur = c["dur"]
-    inputs = [["-ss", f"{c['start']:.3f}", "-t", f"{dur:.3f}", "-i", c["_src"]]]
+    if c.get("_image"):     # still image as a clip (a ready-made card): framing still applies
+        inputs = [["-loop", "1", "-framerate", str(fps), "-t", f"{dur:.3f}", "-i", c["_src"]]]
+    else:
+        inputs = [["-ss", f"{c['start']:.3f}", "-t", f"{dur:.3f}", "-i", c["_src"]]]
     g = [f"[0:v]fps={fps},{frame_filter(c['frame'], W, H, fps, dur)},setsar=1[v0]"]
     last = "v0"
     for k, p in enumerate(c.get("patches") or [], 1):
