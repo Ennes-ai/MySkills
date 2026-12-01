@@ -161,12 +161,17 @@ def measure_loudnorm(inputs: list[list[str]], graph: str, script: Path, style: d
     return data
 
 
+def build_dir(out: Path) -> Path:
+    """Intermediates per output video, so v1 and v2 of an edit don't share a cache."""
+    return out.parent / "build" / out.stem
+
+
 def build(plan: dict, style: dict, out: Path, draft: bool = False, log=print) -> dict:
     """Render the plan to `out` (mp4). Returns a summary dict."""
     cv, au = style["canvas"], style["audio"]
     W, H, fps = cv["width"], cv["height"], cv["fps"]
     total = plan["_total"]
-    work = out.parent / "build"
+    work = build_dir(out)
     (work / "clips").mkdir(parents=True, exist_ok=True)
     (work / "layers").mkdir(parents=True, exist_ok=True)
 

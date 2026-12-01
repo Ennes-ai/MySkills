@@ -145,7 +145,7 @@ def cmd_render(args) -> int:
     """plan.json -> finished vertical video + QA sheets."""
     from audiocore.edit.plan import check, load_plan, timeline_text
     from audiocore.edit.qa import check_output
-    from audiocore.edit.render import build
+    from audiocore.edit.render import build, build_dir
     from audiocore.edit.style import load_style
 
     plan = load_plan(args.plan)
@@ -166,7 +166,7 @@ def cmd_render(args) -> int:
     res = build(plan, style, out, draft=args.draft)
     for n in res["layer_notes"]:
         print(f"  ! {n}")
-    print(check_output(out, style, out.parent / "build" / "qa"))
+    print(check_output(out, style, build_dir(out) / "qa"))
     print("\nŞİMDİ: QA ızgaralarını aç ve baştan sona bak (yazı okunuyor mu, kırmızı çizginin altına "
           "taşan yazı var mı, boş/siyah kare var mı). Bakmadan 'hazır' deme.")
     return 0
