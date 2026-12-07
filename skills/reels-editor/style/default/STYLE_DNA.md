@@ -16,6 +16,11 @@ Promise → proof from the original → our first version / the code → "but so
 - Put picture changes on strong narration cut points (`reels.py cuts`).
 - Tighten pauses longer than 0.6 s.
 
+## Retention
+- First frame already shows the hook text; first shot pushes in slowly, an impact on frame 1.
+- Thin progress bar along the top edge.
+- Music ducks under the voice and breathes at punches and cuts; never louder than the narration.
+
 ## Captions
 - Max 2 lines, centred, white with a black outline and soft shadow; one key word highlighted when it helps.
 - One phrase per caption. Captions pop in; the stressed word pops in when it is spoken (`highlight_pop`, the default).

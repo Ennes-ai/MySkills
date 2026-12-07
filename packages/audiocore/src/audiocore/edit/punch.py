@@ -73,15 +73,29 @@ def merge_punches(plan: dict, punches: list[dict]) -> dict:
     return plan
 
 
-def zoom_expr(punches: list[dict], rise: float = 0.07) -> str:
-    """ffmpeg expression of t: 1 + quick rise to each punch's zoom, then ease back."""
+def zoom_expr(punches: list[dict], rise: float = 0.07, hook: dict | None = None,
+              hook_until: float = 0.0) -> str:
+    """ffmpeg expression of t: 1 + quick rise to each punch's zoom, then ease back.
+    hook: slow eased push-in to hook["zoom"] over hook["dur"], held until the first cut."""
     terms = []
+    if hook and hook_until > 0 and float(hook.get("zoom", 1)) > 1:
+        z, d = float(hook["zoom"]), max(float(hook["dur"]), 0.1)
+        terms.append(f"{z - 1:.4f}*if(lt(t,{hook_until:.3f}),sin(PI/2*min(t/{d:.3f},1)),0)")
     for p in punches:
         a, d, z = float(p["at"]), float(p["dur"]), float(p["zoom"])
         r = min(rise, d / 2)
         terms.append(f"{z - 1:.4f}*if(between(t,{a:.3f},{a + r:.3f}),sin(PI/2*(t-{a:.3f})/{r:.3f}),"
                      f"if(between(t,{a + r:.3f},{a + d:.3f}),0.5*(1+cos(PI*(t-{a + r:.3f})/{d - r:.3f})),0))")
     return "1+" + "+".join(terms) if terms else "1"
+
+
+def dip_expr(times: list[float], dip_db: float, down: float = 0.06, up: float = 0.45) -> str:
+    """Linear gain expression of t for the music: a quick dip of dip_db at each time, then back."""
+    terms = [f"if(between(t,{a - down:.3f},{a:.3f}),(t-{a - down:.3f})/{down:.3f},"
+             f"if(between(t,{a:.3f},{a + up:.3f}),1-(t-{a:.3f})/{up:.3f},0))" for a in times]
+    if not terms:
+        return "1"
+    return f"pow(10,{dip_db:.2f}*min(1,{'+'.join(terms)})/20)"
 
 
 # ---- built-in sound effects (synthesised: no licences to worry about) -----------

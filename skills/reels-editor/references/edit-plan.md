@@ -78,9 +78,27 @@ A quick zoom on the picture (text layers stay unzoomed on top) with a sound, on 
 
 Built-in sounds, synthesised on first use (no licences): `pop`, `swish`, `whoosh`, `impact`, `tick`. They work anywhere a sound file is expected (`sfx.file` too).
 
+## Hook, progress bar, music mix
+
+On by default (style `hook`, `progress`, `music_mix`); a plan turns one off with `false` or changes it with an object:
+
+```json
+"hook": {"zoom": 1.06, "sfx": "whoosh"},   "progress": false,
+"music": {"file": "music/track.wav", "gain_db": -12, "duck": true, "dips": true}
+```
+
+- `hook`:
+  - Layers starting at 0 drop their entrance animation, so the first frame (often the thumbnail) already shows the text. An explicit `anim` stays, with a warning.
+  - The first shot pushes in slowly to `zoom` over `dur` seconds and holds until the first cut.
+  - `sfx` hits at 0.
+- `progress`: a `height` px bar at `y` along the top edge, filling from left to right over the video, on a translucent track.
+- `music_mix`:
+  - `duck`: the music steps back while the clips' own sound plays (narration, game audio), via a sidechain compressor; measured −4.5 dB on a narrated demo.
+  - `dips`: a short `dip_db` breath in the music at each punch and each cut, so they land.
+
 ## Sound
 
-Each clip is levelled to −17 LUFS, then limited; sfx are mixed on top; clips are joined with 4-8 ms fades so hard cuts don't click; music (optional) is mixed under and faded out over the last second; the whole mix is brought to −14 LUFS with two-pass loudnorm (linear gain). loudnorm never runs on single clips: on a silent clip it produces NaN.
+Each clip is levelled to −17 LUFS, then limited; sfx are mixed on top; clips are joined with 4-8 ms fades so hard cuts don't click; music (optional) is mixed under and faded out over the last second; the whole mix is brought to −14 LUFS with two-pass loudnorm (linear gain). When sharp sounds (impact, pops) would hit the final limiter after that gain, they are limited first and the mix re-measured, so the result still lands on −14. loudnorm never runs on single clips: on a silent clip it produces NaN.
 
 ## Checks
 

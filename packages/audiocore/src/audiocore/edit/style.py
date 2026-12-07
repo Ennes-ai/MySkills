@@ -54,6 +54,14 @@ DEFAULTS: dict = {
     }},
     # voice-sense emphasis -> quick zoom + sound (punches in plan.json)
     "punch": {"zoom": 1.12, "dur": 0.5, "sfx": "swish", "sfx_gain_db": -10},
+    # first seconds: text already on frame 1, slow push-in on the first shot, impact sound
+    "hook": {"enabled": True, "zoom": 1.08, "dur": 1.5, "sfx": "impact", "sfx_gain_db": -8},
+    # thin bar along the top edge that fills up over the video
+    "progress": {"enabled": True, "height": 10, "y": 0, "color": "#FFD400", "alpha": 0.95,
+                 "track": "#000000", "track_alpha": 0.35},
+    # music under the edit: ducks while anything else sounds, dips briefly at punches and cuts
+    "music_mix": {"duck": True, "threshold": 0.03, "ratio": 3, "attack_ms": 15, "release_ms": 350,
+                  "dip_db": -5, "dips": True},
     "safe": {"bottom": 0.18, "top": 0.06, "right_px": 140},
     "tempo": {"clip_min": 3.0, "clip_max": 8.0, "total_min": 35.0, "total_max": 50.0},
 }

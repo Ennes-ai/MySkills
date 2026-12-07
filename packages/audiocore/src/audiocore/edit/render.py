@@ -22,7 +22,7 @@ from pathlib import Path
 
 import numpy as np
 
-from .punch import zoom_expr
+from .punch import dip_expr, zoom_expr
 from .anim import Spec, assign_word_times, cache_key, render_sequence
 from .overlays import layer_parts, safe_zone_issues
 from .plan import resolve, sound
@@ -232,26 +232,57 @@ def build(plan: dict, style: dict, out: Path, draft: bool = False, log=print) ->
     # audio graph: joined audio (+ music) -> [mix]
     inputs = [["-i", str(joined)]]
     music = plan.get("music")
+    hook = plan.get("_hook")
+    cut_times = []
+    t_acc = 0.0
+    for c in plan["clips"][:-1]:
+        t_acc += c["dur"]
+        cut_times.append(t_acc)
     if music:
+        mm = {**style["music_mix"], **{k: v for k, v in music.items() if k in style["music_mix"]}}
         inputs.append(["-i", str(resolve(plan, music["file"]))])
         m0 = float(music.get("start", 0))
-        agraph = (f"[1:a]{AFMT},atrim=start={m0:.3f},asetpts=N/SR/TB,volume={float(music.get('gain_db', -20)):.2f}dB,"
-                  f"apad,atrim=0:{total:.3f},afade=t=out:st={max(total - 1.0, 0):.3f}:d=1[m];"
-                  f"[0:a][m]amix=inputs=2:normalize=0:duration=first[mix]")
+        chain = (f"[1:a]{AFMT},atrim=start={m0:.3f},asetpts=N/SR/TB,"
+                 f"volume={float(music.get('gain_db', -20)):.2f}dB,apad,atrim=0:{total:.3f}")
+        if mm["dips"]:  # short breath in the music on each punch and cut, so they land
+            times = sorted(set([round(float(p["at"]), 3) for p in plan.get("punches") or []] + cut_times))
+            chain += f",volume=volume='{dip_expr(times, float(mm['dip_db']))}':eval=frame"
+        chain += f",afade=t=out:st={max(total - 1.0, 0):.3f}:d=1"
+        if mm["duck"]:  # music steps back while narration / game sound plays
+            agraph = (f"[0:a]asplit=2[v0][sc];{chain}[m0];"
+                      f"[m0][sc]sidechaincompress=threshold={mm['threshold']}:ratio={mm['ratio']}"
+                      f":attack={mm['attack_ms']}:release={mm['release_ms']}[m];"
+                      f"[v0][m]amix=inputs=2:normalize=0:duration=first[mix]")
+        else:
+            agraph = f"{chain}[m];[0:a][m]amix=inputs=2:normalize=0:duration=first[mix]"
     else:
         agraph = "[0:a]anull[mix]"
-    punches = [p for p in plan.get("punches") or [] if p.get("sfx")]
-    if punches:
+    # timeline sounds: punches and the hook's opening hit
+    events = [(float(p["at"]), p["sfx"], float(p["sfx_gain_db"]), 40)
+              for p in plan.get("punches") or [] if p.get("sfx")]
+    if hook and hook.get("sfx"):
+        events.append((0.0, hook["sfx"], float(hook["sfx_gain_db"]), 0))
+    if events:
         agraph = agraph.replace("[mix]", "[mix0]")
         labels = ["[mix0]"]
-        for k, pu in enumerate(punches, 1):
-            inputs.append(["-i", str(sound(plan, pu["sfx"]))])
-            ms = max(0, int(round(float(pu["at"]) * 1000)) - 40)  # sound leads the zoom a hair
-            agraph += (f";[{len(inputs) - 1}:a]{AFMT},volume={float(pu['sfx_gain_db']):.2f}dB,"
-                       f"adelay={ms}:all=1[pu{k}]")
-            labels.append(f"[pu{k}]")
+        for k, (at, sfx, gain, lead) in enumerate(events, 1):
+            inputs.append(["-i", str(sound(plan, sfx))])
+            ms = max(0, int(round(at * 1000)) - lead)  # punch sounds lead the zoom a hair
+            agraph += (f";[{len(inputs) - 1}:a]{AFMT},volume={gain:.2f}dB,"
+                       f"adelay={ms}:all=1[ev{k}]")
+            labels.append(f"[ev{k}]")
         agraph += f";{''.join(labels)}amix=inputs={len(labels)}:normalize=0:duration=first[mix]"
     ln = measure_loudnorm(inputs, agraph, work / "measure.txt", style)
+    ceiling = au["true_peak"] - 2.0
+    if ln and float(ln["input_tp"]) + au["target_lufs"] - float(ln["input_i"]) > ceiling:
+        # Sharp sounds (impact, pops) would hit the final limiter after the gain and pull the
+        # level under target. Limit them *before* measuring, at the level they will end up at.
+        lim = ceiling - (au["target_lufs"] - float(ln["input_i"]))   # dBFS, before the gain
+        k = max(0.0, -18.0 - lim)   # alimiter's limit can't go below -24 dBFS: lift, limit, lower
+        agraph = agraph.replace("[mix]", "[mixp]") + (
+            f";[mixp]volume={k:.2f}dB,alimiter=limit={10 ** ((lim + k) / 20):.5f}:level=false"
+            f":attack=1:release=80,volume={-k:.2f}dB[mix]")
+        ln = measure_loudnorm(inputs, agraph, work / "measure.txt", style) or ln
     # the gain loudnorm applies, so exports (CapCut) can reproduce the level with plain volumes
     (work / "audio_norm.json").write_text(json.dumps(
         {"input_i": float(ln["input_i"]) if ln else None, "target": au["target_lufs"]}))
@@ -269,8 +300,9 @@ def build(plan: dict, style: dict, out: Path, draft: bool = False, log=print) ->
     # video graph: joined video + layers
     vg = []
     last = "0:v"
-    if plan.get("punches"):  # zoom the picture only; text layers go on top unzoomed
-        z = zoom_expr(plan["punches"])
+    if plan.get("punches") or hook:  # zoom the picture only; text layers go on top unzoomed
+        z = zoom_expr(plan.get("punches") or [], hook=hook,
+                      hook_until=plan["clips"][0]["dur"] if plan["clips"] else 0.0)
         vg.append(f"[0:v]scale=w='trunc({W}*({z})/2)*2':h='trunc({H}*({z})/2)*2':eval=frame,"
                   f"crop={W}:{H},setsar=1[pz]")
         last = "pz"
@@ -287,6 +319,16 @@ def build(plan: dict, style: dict, out: Path, draft: bool = False, log=print) ->
             y = str(top)
         vg.append(f"[{last}][l{j}]overlay=x=0:y={y}:eof_action=pass:enable='between(t,{a:.3f},{b:.3f})'[o{j}]")
         last = f"o{j}"
+    pr = plan.get("_progress")
+    if pr:  # thin bar along the top filling up with the video
+        h, yb = int(pr["height"]), int(pr["y"])
+        for name, col, alpha in (("track", pr["track"], pr["track_alpha"]), ("bar", pr["color"], pr["alpha"])):
+            inputs.append(["-f", "lavfi", "-i",
+                           f"color=c=0x{col.lstrip('#')}@{alpha}:s={W}x{h}:r={fps}:d={total:.3f}"])
+            vg.append(f"[{len(inputs) - 1}:v]format=rgba[{name}]")
+        vg.append(f"[{last}][track]overlay=x=0:y={yb}[pt]")
+        vg.append(f"[pt][bar]overlay=x='-{W}+{W}*t/{total:.3f}':y={yb}:eof_action=pass[pb]")
+        last = "pb"
     vg.append(f"[{last}]format=yuv420p[v]" if last != "0:v" else "[0:v]format=yuv420p[v]")
     graph = ";\n".join([agraph, anorm] + vg)
     vq = ["-c:v", "libx264", "-crf", "24" if draft else "18", "-preset", "veryfast" if draft else "medium",

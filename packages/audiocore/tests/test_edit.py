@@ -269,3 +269,39 @@ def test_builtin_sounds_are_synthesised_once(tmp_path):
         f = builtin_sfx(name, tmp_path)
         x, sr = sf.read(f)
         assert sr == 48000 and 0.7 < abs(x).max() <= 0.81
+
+
+def test_hook_shows_opening_text_on_first_frame(tmp_path):
+    Image.new("RGB", (1080, 1920), (10, 10, 10)).save(tmp_path / "a.png")
+    (tmp_path / "plan.json").write_text(json.dumps({"clips": [{"src": "a.png", "dur": 3}], "layers": [
+        {"type": "title", "text": "Hook", "from": 0, "to": 2},
+        {"type": "caption", "text": "sonra", "from": 2, "to": 3},
+        {"type": "caption", "text": "inatçı", "from": 0, "to": 1, "anim": "drop"}]}), encoding="utf-8")
+    plan = load_plan(tmp_path / "plan.json")
+    errors, warns = check(plan, STYLE, probe=lambda p: _Info(10.0))
+    t, later, forced = plan["layers"]
+    assert (t["anim"], t["text_anim"]) == ("none", "none") and t["loop"] == "pulse"
+    assert later["anim"] == "pop"
+    assert forced["anim"] == "drop" and any("first frame" in w for w in warns)
+    assert plan["_hook"]["sfx"] == "impact" and plan["_progress"]["height"] == 10
+    plan2 = load_plan(tmp_path / "plan.json")
+    plan2["hook"], plan2["progress"] = False, {"height": 6}
+    check(plan2, STYLE, probe=lambda p: _Info(10.0))
+    assert plan2["_hook"] is None and plan2["layers"][0]["anim"] == "pop" and plan2["_progress"]["height"] == 6
+
+
+def test_music_dip_and_hook_zoom_expressions():
+    import math
+    from audiocore.edit.punch import dip_expr, zoom_expr
+
+    def ev(expr, t):
+        py = (expr.replace("PI", "math.pi").replace("if(", "_if(").replace("between(", "_between(")
+              .replace("lt(", "_lt("))
+        env = {"math": math, "sin": math.sin, "cos": math.cos, "pow": pow, "min": min,
+               "_if": lambda c, a, b: a if c else b, "_between": lambda t, a, b: a <= t <= b,
+               "_lt": lambda a, b: a < b, "t": t}
+        return eval(py, env)
+    d = dip_expr([5.0], -6.0)
+    assert ev(d, 4.0) == 1 and abs(ev(d, 5.0) - 10 ** (-6 / 20)) < 1e-6 and ev(d, 5.6) == 1
+    z = zoom_expr([], hook={"zoom": 1.08, "dur": 1.5}, hook_until=4.0)
+    assert ev(z, 0) == 1 and abs(ev(z, 1.5) - 1.08) < 1e-6 and abs(ev(z, 3.9) - 1.08) < 1e-6 and ev(z, 4.1) == 1

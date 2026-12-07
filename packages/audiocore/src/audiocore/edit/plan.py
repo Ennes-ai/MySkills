@@ -158,8 +158,20 @@ def check(plan: dict, style: dict, probe=None) -> tuple[list[str], list[str]]:
     if clips and not (tempo["total_min"] - EPS <= t <= tempo["total_max"] + EPS):
         warns.append(f"total {t:.1f} s (style: {tempo['total_min']:g}-{tempo['total_max']:g} s)")
 
+    def _opt(key: str):  # plan value: false = off, {...} = overrides, missing = style default
+        v = plan.get(key, None)
+        base = dict(style[key])
+        if v is False or (v is None and not base.get("enabled", True)):
+            return None
+        if isinstance(v, dict):
+            base.update(v)
+        return base
+    plan["_hook"] = _opt("hook")
+    plan["_progress"] = _opt("progress")
+
     for j, L in enumerate(plan.get("layers") or [], 1):
         tag = f"layer {j} ({L.get('type')})"
+        explicit = {k for k in ("anim", "text_anim") if k in L}
         if L.get("type") not in LAYER_TYPES:
             errors.append(f"{tag}: unknown type (use {', '.join(LAYER_TYPES)})")
             continue
@@ -187,6 +199,14 @@ def check(plan: dict, style: dict, probe=None) -> tuple[list[str], list[str]]:
             if val not in allowed:
                 errors.append(f"{tag}: {key} '{val}' unknown (use {', '.join(allowed)})")
             L[key] = val
+        if plan["_hook"] and a < 0.05:  # the hook text must already be there on frame 1
+            if "anim" not in explicit:
+                L["anim"] = "none"
+            if "text_anim" not in explicit and L["text_anim"] in ("words", "typewriter", "highlight_pop"):
+                L["text_anim"] = "none"
+            if L["anim"] not in ("none",) or L["text_anim"] in ("words", "typewriter", "highlight_pop"):
+                warns.append(f"{tag}: starts at 0 with an entrance animation: the first frame "
+                             "(often the thumbnail) will not show it")
         if L["text_anim"] != "none" and L["type"] not in ("caption", "title", "code"):
             warns.append(f"{tag}: text_anim only works on caption, title and code")
         if L.get("words") and len(L["words"]) != len(str(L.get("text", "")).split()):
@@ -211,6 +231,9 @@ def check(plan: dict, style: dict, probe=None) -> tuple[list[str], list[str]]:
     pts = sorted(float(p.get("at", 0)) for p in plan.get("punches") or [])
     if any(b - a < 2.0 for a, b in zip(pts, pts[1:])):
         warns.append("punches closer than 2 s apart: they stop feeling like emphasis")
+
+    if plan["_hook"] and plan["_hook"].get("sfx") and not sound(plan, plan["_hook"]["sfx"]).is_file():
+        errors.append(f"hook: sound effect not found: {plan['_hook']['sfx']}")
 
     music = plan.get("music")
     if music and not resolve(plan, music.get("file", "")).is_file():
