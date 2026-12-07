@@ -89,3 +89,31 @@ def test_continuous_tone_is_not_a_click():
 def test_click_marks_audio_edit():
     c = CutCheck(t=1.0, speech_jump_db=None, bg_jump_db=None, mid_word="ve", click=True)
     assert c.issues == ["mid_word", "click"]
+
+
+def _noise_frames(n=20, h=80, w=45, seed=0):
+    rng = np.random.default_rng(seed)
+    return rng.integers(30, 220, size=(n, h, w)).astype(np.uint8)
+
+
+def test_full_frame_footage_is_not_a_screen_recording():
+    from audiocore.video import content_layout
+    assert content_layout(_noise_frames())["kind"] == "full"
+
+
+def test_frozen_app_ui_around_preview_is_framed():
+    from audiocore.video import content_layout
+    f = _noise_frames()
+    f[:, :14, :] = 40           # top toolbar: grey, never changes
+    f[:, 60:66, :] = 55         # a fixed button row under the preview
+    lay = content_layout(f)
+    assert lay["kind"] == "framed" and lay["frozen"] >= 0.2
+
+
+def test_black_bars_are_letterbox_not_screen_recording():
+    from audiocore.video import content_layout
+    f = _noise_frames()
+    f[:, :10, :] = 0
+    f[:, -10:, :] = 0
+    lay = content_layout(f)
+    assert lay["kind"] == "letterbox" and lay["bars"] == pytest.approx(0.25, abs=0.02)

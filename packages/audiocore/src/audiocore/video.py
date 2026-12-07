@@ -106,6 +106,71 @@ def loudness(path: str | Path) -> dict:
     }
 
 
+# Standard delivery sizes for vertical video (and their landscape twins).
+STANDARD_SIZES = {(1080, 1920), (720, 1280), (1440, 2560), (2160, 3840), (1080, 1350), (1080, 1080)}
+
+
+def gray_frames(path: str | Path, duration: float, n: int = 24, width: int = 160):
+    """n evenly spaced grayscale frames, downscaled, as an (n, h, w) uint8 array."""
+    import numpy as np
+
+    fps = n / max(duration, 0.1)
+    proc = subprocess.run(
+        ["ffmpeg", "-nostdin", "-v", "error", "-i", str(path), "-an",
+         "-vf", f"fps={fps:.5f},scale={width}:-2,format=gray", "-f", "rawvideo", "-"],
+        capture_output=True)
+    if proc.returncode != 0:
+        raise RuntimeError(f"ffmpeg failed: {proc.stderr.decode(errors='replace')[-500:]}")
+    info = probe(path)
+    h = int(round(info.height * width / info.width / 2) * 2) if info.width else 0
+    data = np.frombuffer(proc.stdout, dtype=np.uint8)
+    if not h or data.size < width * h:
+        return np.zeros((0, 0, 0), np.uint8)
+    return data[: data.size // (width * h) * width * h].reshape(-1, h, width)
+
+
+FROZEN_STD = 0.8      # grey levels across the video; app UI is pixel-exact, footage never is.
+FROZEN_FRAMED = 0.10  # Measured: CapCut phone screen recording 22 %, desktop screen recording
+                      # 16 %; finished exports and raw gameplay 0-2 %.
+BAR_BLACK = 10        # mean grey level of a letterbox bar
+
+
+def content_layout(frames) -> dict:
+    """How much of the frame never changes, from frames sampled across the video.
+
+    A screen recording of an editor (CapCut on a phone, a desktop NLE) shows the
+    video as a preview inside app UI. Parts of that UI move (the timeline
+    scrolls), but large areas stay pixel-identical for the whole video, which
+    real footage never does. Letterbox bars are frozen too, but black and
+    full-width at the top/bottom (or full-height at the sides).
+    Returns {"kind": "full" | "letterbox" | "framed" | "static",
+    "frozen": share of frozen pixels, "bars": share in black edge bars}.
+    """
+    import numpy as np
+
+    if frames.ndim != 3 or frames.shape[0] < 3:
+        return {"kind": "static", "frozen": None, "bars": None}
+    f = frames.astype(np.float32)
+    frozen = f.std(axis=0) < FROZEN_STD
+    if frozen.mean() > 0.97:
+        return {"kind": "static", "frozen": 1.0, "bars": 0.0}
+    bar = frozen & (f.mean(axis=0) < BAR_BLACK)
+
+    def edge_run(full):  # how many leading entries are True
+        return int(np.argmin(np.append(full, False)))
+
+    rows, cols = bar.mean(axis=1) > 0.98, bar.mean(axis=0) > 0.98
+    h, w = bar.shape
+    bar_rows = edge_run(rows) + edge_run(rows[::-1])
+    bar_cols = edge_run(cols) + edge_run(cols[::-1])
+    bars = (bar_rows * w + bar_cols * h - bar_rows * bar_cols) / (h * w)
+    share = float(frozen.mean())
+    rest = share - bars
+    kind = ("framed" if rest >= FROZEN_FRAMED else
+            "letterbox" if bars >= 0.04 else "full")
+    return {"kind": kind, "frozen": round(share, 2), "bars": round(float(bars), 2)}
+
+
 def frame_at(path: str | Path, t: float, out: str | Path, width: int = 360) -> Path:
     out = Path(out)
     out.parent.mkdir(parents=True, exist_ok=True)

@@ -17,7 +17,8 @@ from pathlib import Path
 import numpy as np
 
 from .loudness import frame_db, speech_threshold
-from .video import VideoInfo, contact_sheet, detect_cuts, frame_at, loudness, probe
+from .video import (STANDARD_SIZES, VideoInfo, contact_sheet, content_layout, detect_cuts,
+                    frame_at, gray_frames, loudness, probe)
 
 # ---- thresholds (see skills/reels-editor/references/review-criteria.md) ----
 TARGET_LUFS = -14.0       # common target for Reels/TikTok/Shorts (not an official Meta spec)
@@ -118,6 +119,17 @@ class Review:
     shots: list[Shot]
     phrases: list[tuple[float, float, str]] = field(default_factory=list)
     sheet: str | None = None
+    layout: dict = field(default_factory=dict)
+
+    @property
+    def standard_size(self) -> bool:
+        i = self.info
+        return (i.width, i.height) in STANDARD_SIZES or (i.height, i.width) in STANDARD_SIZES
+
+    @property
+    def screen_recording(self) -> bool:
+        """The file shows the video inside an app, not the video itself."""
+        return self.layout.get("kind") == "framed"
 
 
 def _level(times, db, a, b, active=None):
@@ -240,6 +252,10 @@ def review(path: str | Path, *, language: str | None = None, vocab: list[str] | 
                tempo_bpm=round(tempo, 1) if tempo else None,
                on_beat_ratio=round(on_beat, 2) if on_beat is not None else None,
                cuts=cuts, shots=shots, phrases=phrases)
+    try:
+        r.layout = content_layout(gray_frames(path, info.duration))
+    except RuntimeError:
+        r.layout = {}
 
     if frames_dir:
         r.sheet = str(_make_sheet(r, Path(frames_dir)))
@@ -255,6 +271,21 @@ def to_text(r: Review, max_cuts: int = 40) -> str:
     i = r.info
     lines = [f"[reels inceleme · {Path(r.path).name} · {i.duration:.1f} s · "
              f"{i.width}x{i.height} {i.fps:.0f} fps]"]
+    lay = r.layout
+    if r.screen_recording:
+        lines.append(
+            f"⚠ EKRAN KAYDI gibi: karenin video boyunca hiç değişmeyen kısmı %{lay['frozen'] * 100:.0f} "
+            "(uygulama arayüzü; bitmiş videolarda %0-2). Bu dosya bitmiş video değil, editörün "
+            "kaydı: ses seviyesi, çözünürlük ve güvenli alan ölçümleri son videoyu anlatmaz. "
+            "İçerik, kurgu ve seslendirme yorumlanabilir; kesin ölçüm için gerçek dışa aktarımı "
+            "(1080x1920) iste. Kareye bakıp doğrula.")
+    elif lay.get("kind") == "letterbox":
+        lines.append(f"⚠ siyah bant: karenin siyah şerit kısmı %{lay['bars'] * 100:.0f}; "
+                     "dikey 9:16'yı doldurmuyor.")
+    if not r.standard_size:
+        lines.append(f"⚠ standart dışı boyut {i.width}x{i.height} (Reels için 1080x1920): "
+                     + ("ekran kaydının boyutu." if r.screen_recording else
+                        "düşük çözünürlüklü dışa aktarım ya da ekran kaydı olabilir."))
 
     if r.loud:
         lufs, tp = r.loud["lufs"], r.loud["true_peak_dbtp"]

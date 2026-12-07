@@ -6,6 +6,7 @@
     python reels.py scan FOLDER                   # raw footage -> report for planning
     python reels.py render plan.json [--draft]    # plan -> finished video + QA sheets
     python reels.py qa VIDEO [--at 3.2 5.0]       # frame grid + loudness check
+    python reels.py captions VIDEO [--plan plan.json]  # captions from the narration
 
 Prints a compact report and writes report.txt, report.json and sheet.png
 (one frame per spoken phrase) to ~/.audiocore/reels/<video-name>/.
@@ -172,6 +173,55 @@ def cmd_render(args) -> int:
     return 0
 
 
+def cmd_captions(args) -> int:
+    """Caption layers from the narration's word timings; the stressed word is highlighted."""
+    from audiocore import analyze, load_audio
+    from audiocore.edit.captions import caption_layers, merge_into_plan
+    from audiocore.transcribe import transcribe
+
+    path = Path(args.source)
+    if not path.is_file():
+        print(f"error: file not found: {path}", file=sys.stderr)
+        return 1
+    y, sr = load_audio(path)
+    words, language, device = transcribe(y, sr, language=args.lang, vocab=args.vocab)
+    if not words:
+        print("error: no speech found in the source.", file=sys.stderr)
+        return 1
+    # Clip-relative levels (no saved profile): only "louder than the rest of this clip" matters.
+    a = analyze(y, sr, words=words, language=language, baseline=None, device=device)
+    levels = [u.delta_db for u in a.units]
+    until = None
+    plan = None
+    if args.plan:
+        from audiocore.edit.plan import check, load_plan
+        from audiocore.edit.style import load_style
+        plan = load_plan(args.plan)
+        check(plan, load_style(_style_dir(plan)))
+        until = plan.get("_total")
+    layers = caption_layers(words, levels, offset=args.offset, until=until)
+    for l in layers:
+        hl = f"  [{', '.join(l['highlight'])}]" if l.get("highlight") else ""
+        print(f"{l['from']:6.2f}-{l['to']:6.2f}  {l['text']}{hl}")
+    print(f"{len(layers)} altyazı · vurgu: {sum(1 for l in layers if l.get('highlight'))}")
+    print("Whisper'ın yanlış duyduğu kelimeleri (isimler, terimler) plan.json'da elle düzelt.")
+    if plan is None:
+        out = HOME / "reels" / _slug(path.stem) / "captions.json"
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(json.dumps(layers, ensure_ascii=False, indent=2), encoding="utf-8")
+        print(f"katmanlar: {out} (plan.json'daki \"layers\" listesine ekle)")
+        return 0
+    plan_path = Path(args.plan)
+    raw = json.loads(plan_path.read_text(encoding="utf-8"))
+    plan_path.with_suffix(".json.bak").write_text(json.dumps(raw, ensure_ascii=False, indent=2),
+                                                   encoding="utf-8")
+    raw, dropped = merge_into_plan(raw, layers)
+    plan_path.write_text(json.dumps(raw, ensure_ascii=False, indent=2), encoding="utf-8")
+    note = f" ({dropped} tanesi elle yazılmış altyazıyla çakıştığı için atlandı)" if dropped else ""
+    print(f"plan güncellendi: {plan_path}{note} · yedek: {plan_path.with_suffix('.json.bak').name}")
+    return 0
+
+
 def cmd_qa(args) -> int:
     """QA sheets (and optional full-size stills) for any rendered video."""
     from audiocore.edit.qa import check_output, still
@@ -280,6 +330,16 @@ def main() -> int:
     k.add_argument("plan")
     k.add_argument("--install", action="store_true", help="install into this computer's CapCut instead")
     k.set_defaults(func=cmd_capcut)
+
+    cc = sub.add_parser("captions", help="caption layers from the narration (word timings)")
+    cc.add_argument("source", help="rendered video, or the narration audio/video")
+    cc.add_argument("--plan", default=None, help="write the captions into this plan.json "
+                    "(earlier auto captions are replaced, hand-written ones kept)")
+    cc.add_argument("--offset", type=float, default=0.0,
+                    help="where the source starts on the plan's timeline (0 for the rendered video)")
+    cc.add_argument("--lang", default=None)
+    cc.add_argument("--vocab", nargs="*", default=None, help="names Whisper might mishear")
+    cc.set_defaults(func=cmd_captions)
 
     q = sub.add_parser("qa", help="frame grid + loudness check of a finished video")
     q.add_argument("video")

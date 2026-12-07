@@ -72,6 +72,16 @@ def to_text(a: Analysis, lang: str = "tr", max_rows: int = 60) -> str:
     src = h[2] if b.source == "profile" else h[3]
     pitch_ref = f", {b.pitch_hz:.0f} Hz" if b.pitch_hz else ""
     lines = [f"[{h[0]} · {a.duration_s:.1f} s · {h[1]}: {src} ({b.level_db:.1f} dBFS{pitch_ref})]"]
+    r = a.baseline_rejected
+    if r:
+        if lang == "tr":
+            lines.append(f"not: kayıtlı profil kullanılmadı: bu kaydın perdesi {r['clip_pitch_hz']:.0f} Hz, "
+                         f"profil {r['pitch_hz']:.0f} Hz ({r['diff_st']:+.1f} st). Büyük ihtimalle başka "
+                         "bir konuşmacı; değerler bu kaydın kendi ortalamasına göre.")
+        else:
+            lines.append(f"note: saved profile ignored: this clip's pitch is {r['clip_pitch_hz']:.0f} Hz, "
+                         f"the profile's {r['pitch_hz']:.0f} Hz ({r['diff_st']:+.1f} st). Probably a "
+                         "different speaker; values are relative to this clip.")
     if a.transcript:
         lines.append(f'{h[4]}: "{a.transcript}"')
 

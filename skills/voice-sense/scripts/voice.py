@@ -80,7 +80,8 @@ def _analyze_file(path: Path, args, *, use_baseline: bool = True):
 
     y, sr = load_audio(path)
     words, language, device = transcribe(y, sr, language=args.lang, vocab=args.vocab)
-    baseline = Baseline.load() if use_baseline else None
+    use_profile = use_baseline and not getattr(args, "no_baseline", False)
+    baseline = Baseline.load() if use_profile else None
     a = analyze(y, sr, words=words, language=language, baseline=baseline, device=device)
     if use_baseline and getattr(args, "emotion", False):
         if not _emotion_available():
@@ -109,8 +110,9 @@ def _print_report(a, out_dir: Path, args) -> None:
     if plot:
         from audiocore.plot import plot as draw
         text += f"\nplot: {draw(a, out_dir / 'plot.png')}"
-    if a.baseline.source != "profile":
-        text += ("\nnote: no saved baseline, the clip was compared with itself. "
+    if a.baseline.source != "profile" and not a.baseline_rejected \
+            and not getattr(args, "no_baseline", False):
+        text +=("\nnote: no saved baseline, the clip was compared with itself. "
                  "Run `voice.py calibrate` for 'louder/quieter than usual' judgements.")
     print(text)
 
@@ -345,6 +347,9 @@ def main() -> int:
         # while adding ~15 s; loudness + pitch + words did better on their own.
         sp.add_argument("--emotion", action="store_true",
                         help="add emotion-model hints per phrase (needs funasr; weak on Turkish)")
+        sp.add_argument("--no-baseline", action="store_true",
+                        help="compare the clip with itself, not the saved profile "
+                             "(someone else is speaking; a different speaker is also detected automatically)")
 
     sub.add_parser("status").set_defaults(func=cmd_status)
 

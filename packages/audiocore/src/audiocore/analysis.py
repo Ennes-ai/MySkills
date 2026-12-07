@@ -16,6 +16,11 @@ MIN_PAUSE_S = 0.30
 # Pitch variability (std of semitones across the clip):
 MONOTONE_ST = 2.0   # below: flat, "dümdüz" delivery
 LIVELY_ST = 4.0     # above: very animated delivery
+# A saved baseline only describes one speaker. If the clip's median pitch is this
+# far from it, the recording is almost certainly someone else (a male/female gap is
+# ~12 st; one speaker's whole clip rarely moves more than ~5 st even when excited),
+# and every word would read as shouting or whispering. Fall back to the clip itself.
+BASELINE_MAX_ST = 7.0
 
 
 @dataclass
@@ -53,6 +58,8 @@ class Analysis:
     curves: dict = field(default_factory=dict, repr=False)
     # Optional emotion hints per phrase (emotion.Phrase), filled by add_emotions().
     phrases: list = field(default_factory=list)
+    # Set when a saved baseline was given but ignored: {"pitch_hz", "clip_pitch_hz", "diff_st"}.
+    baseline_rejected: dict | None = None
 
     @property
     def overall_delta_db(self) -> float:
@@ -95,7 +102,8 @@ def count_syllables(text: str, language: str | None) -> int:
 
 
 def analyze(y: np.ndarray, sr: int, *, words=None, language: str | None = None,
-            baseline: Baseline | None = None, device: str | None = None) -> Analysis:
+            baseline: Baseline | None = None, device: str | None = None,
+            baseline_max_st: float | None = BASELINE_MAX_ST) -> Analysis:
     """Analyse a recording.
 
     words: list of transcribe.Word (with timestamps) or None. Without words the
@@ -103,6 +111,9 @@ def analyze(y: np.ndarray, sr: int, *, words=None, language: str | None = None,
     baseline: the speaker's normal voice. None -> derived from this clip ("self"),
     in which case overall deltas are ~0 by definition and only *contrasts
     within the clip* are meaningful.
+    baseline_max_st: if the clip's median pitch is further than this from the
+    baseline's, the baseline belongs to another speaker and is ignored (the reason
+    is kept in Analysis.baseline_rejected). None disables the check.
     """
     times, db = frame_db(y, sr)
     p_times, f0 = track_pitch(y, sr)
@@ -130,6 +141,15 @@ def analyze(y: np.ndarray, sr: int, *, words=None, language: str | None = None,
     transcript = " ".join(w.text for w in words) if words else ""
     syl = count_syllables(transcript, language) if words else 0
     rate = syl / speaking_s if words and speaking_s > 0 and syl > 0 else None
+
+    rejected = None
+    if (baseline is not None and baseline_max_st is not None and baseline.pitch_hz
+            and clip_pitch):
+        diff = float(semitones(clip_pitch, baseline.pitch_hz))
+        if abs(diff) > baseline_max_st:
+            rejected = {"pitch_hz": round(baseline.pitch_hz, 1),
+                        "clip_pitch_hz": round(clip_pitch, 1), "diff_st": round(diff, 1)}
+            baseline = None
 
     if baseline is None:
         levels = [r[4] for r in raw]
@@ -165,5 +185,5 @@ def analyze(y: np.ndarray, sr: int, *, words=None, language: str | None = None,
         rate_ratio=round(rate / baseline.rate_sps, 2) if rate and baseline.rate_sps else None,
         pitch_std_st=round(pitch_std, 1) if pitch_std is not None else None,
         pauses=[(round(a, 2), round(b, 2)) for a, b in pauses], device=device,
-        curves={"times": times, "db": db, "pitch_times": p_times, "f0": f0},
+        baseline_rejected=rejected, curves={"times": times, "db": db, "pitch_times": p_times, "f0": f0},
     )

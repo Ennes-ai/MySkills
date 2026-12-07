@@ -155,3 +155,36 @@ def test_capcut_export_resolves(tmp_path):
     project = json.loads((d / "Timelines" / "project.json").read_text(encoding="utf-8"))
     assert content["id"] == project["main_timeline_id"]       # CapCut refuses the draft otherwise
     assert "__DRAFT_ROOT__" in (d / "draft_meta_info.json").read_text(encoding="utf-8")
+
+
+def _w(text, start, end):
+    from audiocore.transcribe import Word
+    return Word(text, start, end, 1.0)
+
+
+def test_auto_captions_break_at_pauses_and_sentences_and_highlight_stress():
+    from audiocore.edit.captions import caption_layers
+    words = [_w("Bu", 0.0, 0.2), _w("sahnede", 0.25, 0.7), _w("tek", 0.75, 0.95),
+             _w("obje", 1.0, 1.3), _w("yok.", 1.35, 1.6),
+             _w("Perlin", 2.4, 2.8), _w("noise", 2.85, 3.1), _w("ile", 3.15, 3.3),
+             _w("bulutlar", 3.35, 3.9)]
+    levels = [0, 0, 7, 0, 0, 1, 0, 0, 0.5]
+    layers = caption_layers(words, levels, offset=1.0)
+    assert [l["text"] for l in layers] == ["Bu sahnede tek obje yok.", "Perlin noise ile bulutlar"]
+    assert layers[0]["highlight"] == ["tek"]          # +7 dB over the rest
+    assert "highlight" not in layers[1]               # nothing stands out
+    assert layers[0]["from"] == 1.0 and layers[1]["from"] == 3.4
+    assert layers[0]["to"] <= layers[1]["from"]       # never overlap
+    assert all(l["auto"] for l in layers)
+
+
+def test_auto_captions_split_long_runs_and_keep_manual_captions():
+    from audiocore.edit.captions import MAX_CHARS, caption_layers, merge_into_plan
+    words = [_w(f"kelime{i}", i * 0.3, i * 0.3 + 0.25) for i in range(20)]
+    layers = caption_layers(words)
+    assert len(layers) > 3 and all(len(l["text"]) <= MAX_CHARS + 6 for l in layers)
+    plan = {"layers": [{"type": "caption", "text": "elle", "from": 0, "to": 1.0},
+                       {"type": "caption", "text": "eski", "from": 2, "to": 3, "auto": True}]}
+    plan, dropped = merge_into_plan(plan, layers)
+    texts = [l["text"] for l in plan["layers"]]
+    assert "elle" in texts and "eski" not in texts and dropped >= 1

@@ -48,7 +48,7 @@ All layers are drawn as 1080×1920 transparent PNGs (see `build/layers/`) and pl
 
 | Type | Keys |
 |---|---|
-| `caption` | `text`, `highlight` (word or list, drawn yellow), `y` (block centre, 0-1), `size`. Wraps to ≤ 2 lines; shrinks if needed. |
+| `caption` | `text`, `highlight` (word or list, drawn yellow), `y` (block centre, 0-1), `size`. Wraps to ≤ 2 lines; shrinks if needed. `"auto": true` marks captions written by `reels.py captions`; re-running it replaces only those. |
 | `pill` | `text`, `y`: text on a dark rounded pill, for bright backgrounds. |
 | `meme` | `image`, `label` (white with black outline), `y`, `width`. White rounded card near the top. `to` defaults to `from` + 1.3 s. |
 | `code` | `code`, `title`, `y`, `size`. Dark editor card with simple highlighting. Keep lines ≤ 36 characters or the font shrinks below phone-readable size (flagged). |

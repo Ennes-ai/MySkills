@@ -27,7 +27,7 @@ Use a timeout of at least 180 seconds: recording waits for the user, and the fir
    - `baseline: none` → offer calibration (step 2) before judging "louder than usual". You can still listen without it; contrasts *within* a clip remain valid.
 2. **Calibrate** (once per microphone): tell the user in the same message as the command: "Bip sesinden sonra ~20 saniye normal sesinle konuş, bitince sus." Then run `calibrate --lang tr`.
 3. **Listen**: in the same message as the command, tell the user to speak after the beep (they cannot see anything while it records; a second beep marks the end). Run `listen --lang tr`. Recording stops after 2.5 s of silence (`--silence` to change). `--max` (default 180 s) is a soft limit: after it, recording ends at the next short pause, never mid-word. Don't lower it for a user who is thinking aloud. Add `--plot` when the user wants to see the curve or for coaching.
-4. **Analyse a file** the user shares: `analyze "<path>" --lang tr`. Works on video files too.
+4. **Analyse a file** the user shares: `analyze "<path>" --lang tr`. Works on video files too. If someone other than the user speaks in it, add `--no-baseline` (also on `viz`); a clearly different voice is detected anyway (see below).
 5. **Respond to the content and the delivery together** (see Interpreting). Quote the specific words and numbers that support what you say.
 
 Use `--lang tr` for Turkish speakers, `--lang en` for English; omit it to auto-detect (less reliable on short clips). Add names Whisper might mishear with `--vocab Claude Unity <name>`.
@@ -50,6 +50,7 @@ genel: ... · hız 5.4 hece/sn ×1.00 normal · ifade: canlı (σ 4.4 st)
 - **—** in the pitch column means no voice vibration was found. Quiet + no pitch = whisper.
 - **genel**: overall loudness, LUFS, pitch, speech rate (×1.00 = the user's normal rate) and expressiveness (dümdüz < 2 st < normal < 4 st < canlı).
 - **referans: bu kayıt** means no baseline: judge only contrasts inside the clip, not "louder than usual".
+- **not: kayıtlı profil kullanılmadı** means the clip's median pitch is more than 7 semitones from the saved profile (e.g. 251 Hz vs 109 Hz): almost certainly a different speaker, so the clip was compared with itself. Say it is another speaker's voice; do not describe their delivery as "louder/higher than usual".
 
 ### Emotion hints
 

@@ -90,6 +90,21 @@ def test_self_baseline_without_profile():
     assert all(u.loudness == "normal" for u in a.units)
 
 
+def test_other_speaker_falls_back_to_self_baseline():
+    # Profile recorded by a ~110 Hz voice; the clip is a ~250 Hz voice at the
+    # profile's level. Against the profile every word would read as "very high".
+    y = np.concatenate([silence(0.3), tone(250, 0.05, 0.5), silence(0.3), tone(250, 0.05, 0.5), silence(0.3)])
+    base = Baseline(level_db=-40.0, pitch_hz=110.0, rate_sps=None)
+    a = analyze(y, SR, baseline=base)
+    assert a.baseline.source == "self"
+    assert a.baseline_rejected["diff_st"] == pytest.approx(14.2, abs=0.5)
+    assert all(u.loudness == "normal" and u.pitch == "normal" for u in a.units)
+    from audiocore.report import to_text
+    assert "kayıtlı profil kullanılmadı" in to_text(a)
+    # The check can be switched off.
+    assert analyze(y, SR, baseline=base, baseline_max_st=None).baseline.source == "profile"
+
+
 @pytest.mark.parametrize("delta,label", [(-15, "whisper"), (-7, "quiet"), (0, "normal"),
                                          (6, "emphasis"), (10, "loud"), (14, "shout")])
 def test_loudness_bands(delta, label):

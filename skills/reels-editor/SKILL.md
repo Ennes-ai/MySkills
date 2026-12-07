@@ -4,7 +4,7 @@ description: Edits and reviews short vertical videos (Instagram Reels, TikTok, Y
 license: MIT
 compatibility: Needs Python with the audiocore package (MySkills repo, packages/audiocore), FFmpeg on PATH, and Whisper (downloads ~1.6 GB on first run). Runs offline afterwards.
 metadata:
-  version: "0.2.0"
+  version: "0.3.0"
   repo: "https://github.com/Ennes-ai/MySkills"
 ---
 
@@ -17,10 +17,11 @@ The scripts measure and execute; you decide and judge. You never watch video: yo
 1. **Read the style rules** first: `~/.audiocore/style/STYLE_DNA.md` if it exists, else [style/default/STYLE_DNA.md](style/default/STYLE_DNA.md).
 2. **Scan** the footage: `python "${CLAUDE_SKILL_DIR}/scripts/reels.py" scan "<folder or files>" --lang tr --vocab <names>`. Open the frame sheets it lists; note the best moments with their times. Run `cuts` on narration clips to find clean cut points.
 3. **Plan**: if the user brought an edit plan (script, notes, shot list), translate it into `plan.json` faithfully. If not, draft one from the scan following STYLE_DNA (hook, structure, tempo), show the user the timeline in a few lines and adjust before rendering. Format: [references/edit-plan.md](references/edit-plan.md). Save it in the footage's project folder.
-4. **Render**: `python "${CLAUDE_SKILL_DIR}/scripts/reels.py" render "<plan.json>"` (`--check` validates only, `--draft` is faster). Weigh every `!` warning.
-5. **Look** (mandatory): Read every QA sheet it prints. Check readable text, nothing under the red safe-zone lines, no black or empty frames, layers on the right moment. For text size up close: `reels.py qa <video> --at <seconds>`. Fix the plan and re-render until it passes; unchanged clips are reused.
-6. **CapCut project** (when the user or their editor wants to keep editing): `python "${CLAUDE_SKILL_DIR}/scripts/reels.py" capcut "<plan.json>"` writes `<name>_capcut.zip`: media inside, an install script and `OKU_mac.txt` for a Mac (unzip, right-click `CapCut'a_kur.command` → Open, open CapCut). `--install` puts it straight into this computer's CapCut instead (CapCut closed). Clips, layer PNGs, music and each sound effect land on their own tracks at the rendered levels; pan/zoom motion and layer animations do not carry over (say so). The format comes from `capcut/template_capcut9.json` (CapCut 9.9); if CapCut refuses a draft after an update, re-extract it with `audiocore.edit.capcut.extract_template` from two drafts made in the new version.
-7. **Hand over** the video with a short list of what you decided. When the user dislikes something, fix it and **add a rule to STYLE_DNA.md** (in `~/.audiocore/style/`; copy the default folder there first) so it does not happen again.
+4. **Captions from narration** (when the video has speech and STYLE_DNA wants captions): render once, then `python "${CLAUDE_SKILL_DIR}/scripts/reels.py" captions "<rendered.mp4>" --plan "<plan.json>" --lang tr --vocab <names>`. It writes one caption per short phrase (≤ 2 lines, timed to the words, no gaps mid-sentence) and highlights the most stressed word in at most every third caption. They are marked `"auto": true`: re-running replaces them, hand-written captions stay. Fix misheard words in plan.json, then render again. For narration in a separate file, pass that file and `--offset <its start on the timeline>`.
+5. **Render**: `python "${CLAUDE_SKILL_DIR}/scripts/reels.py" render "<plan.json>"` (`--check` validates only, `--draft` is faster). Weigh every `!` warning.
+6. **Look** (mandatory): Read every QA sheet it prints. Check readable text, nothing under the red safe-zone lines, no black or empty frames, layers on the right moment. For text size up close: `reels.py qa <video> --at <seconds>`. Fix the plan and re-render until it passes; unchanged clips are reused.
+7. **CapCut project** (when the user or their editor wants to keep editing): `python "${CLAUDE_SKILL_DIR}/scripts/reels.py" capcut "<plan.json>"` writes `<name>_capcut.zip`: media inside, an install script and `OKU_mac.txt` for a Mac (unzip, right-click `CapCut'a_kur.command` → Open, open CapCut). `--install` puts it straight into this computer's CapCut instead (CapCut closed). Clips, layer PNGs, music and each sound effect land on their own tracks at the rendered levels; pan/zoom motion and layer animations do not carry over (say so). The format comes from `capcut/template_capcut9.json` (CapCut 9.9); if CapCut refuses a draft after an update, re-extract it with `audiocore.edit.capcut.extract_template` from two drafts made in the new version.
+8. **Hand over** the video with a short list of what you decided. When the user dislikes something, fix it and **add a rule to STYLE_DNA.md** (in `~/.audiocore/style/`; copy the default folder there first) so it does not happen again.
 
 Fonts: captions use the first font found from `style.json` (Nunito Black, then Segoe UI Black / Arial Black). Put custom `.ttf` files in `~/.audiocore/fonts/` or the style folder's `fonts/`.
 
@@ -53,6 +54,7 @@ It lists clean cut points (scored, with CapCut timecodes), pauses to tighten (wi
 ## Reading the report
 
 ```
+⚠ EKRAN KAYDI gibi: karenin video boyunca hiç değişmeyen kısmı %22 (uygulama arayüzü; ...)
 ses seviyesi: -24.0 LUFS (✗ hedef -14±1, fark -10.0) · true peak -7.8 dBTP (✓ ≤ -1)
 konuşma: videonun %88'i · metin: "..."
 konuşma-arka plan farkı: +2.6 dB (müzik/efekt konuşmayla yarışıyor; ≥ 10 iyi)
@@ -63,6 +65,7 @@ sahne seviyeleri (tipik sahneden ≥6 dB farklı):
     3.27-  3.77s  +13.2 dB (yüksek)
 ```
 
+- **EKRAN KAYDI**: large parts of the frame never change for the whole video (app UI around a preview; finished exports measure 0-2 %, editor screen recordings 16-22 %). Confirm on the frame sheet, then review only content, edit and narration; loudness, resolution and safe areas describe the recording, not the video. Ask for the real export for those. **siyah bant** = letterbox bars; **standart dışı boyut** = not 1080x1920.
 - **LUFS**: overall loudness. −14 is the common Reels/TikTok target (a de facto standard, not an official Meta number). Far below it, the video sounds weak next to others in the feed.
 - **konuşma-arka plan farkı**: narration level minus the level between words. Below +6 dB, music/game sound competes with the voice. Missing when there is under 1 s of background to measure.
 - **ritim**: only meaningful for music-led videos; for narration-led ones ignore the beat numbers.
@@ -71,6 +74,6 @@ sahne seviyeleri (tipik sahneden ≥6 dB farklı):
 
 ## Limits
 
-- Captions burned into the picture are not read automatically: check them on the frame sheet.
+- Captions burned into the picture are not read automatically: check them on the frame sheet. A narrated video with none: offer `captions` (step 4 above).
 - Music mood/fit is taste: give an opinion, label it as such.
 - Videos re-shared via WhatsApp are re-encoded; say so if loudness or quality findings could come from that, and ask for the original export when it matters.
