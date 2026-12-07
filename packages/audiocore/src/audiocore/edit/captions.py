@@ -112,7 +112,10 @@ def caption_layers(words, levels_db=None, *, offset: float = 0.0, max_chars: int
             to = min(to, nxt)
         text = " ".join(_clean(words[j].text) for j in g).rstrip(",;:")
         layer = {"type": "caption", "text": text,
-                 "from": round(start + offset, 2), "to": round(to + offset, 2), "auto": True}
+                 "from": round(start + offset, 2), "to": round(to + offset, 2), "auto": True,
+                 # spoken time of every word: drives word-by-word and karaoke animations
+                 "words": [[round(words[j].start + offset, 2), round(words[j].end + offset, 2)]
+                           for j in g]}
         if until is not None:
             layer["to"] = min(layer["to"], round(until, 2))
         if layer["to"] - layer["from"] < 0.2:

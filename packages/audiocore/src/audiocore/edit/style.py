@@ -20,12 +20,19 @@ DEFAULTS: dict = {
     "fonts": {
         "caption": ["Nunito-Black.ttf", "Nunito-ExtraBold.ttf", "seguibl.ttf", "ariblk.ttf",
                     "Arial Black.ttf", "Arial Bold.ttf", "DejaVuSans-Bold.ttf"],
+        # display font for big hook titles; free OFL fonts first if the user added them
+        "title": ["Anton-Regular.ttf", "BebasNeue-Regular.ttf", "Montserrat-Black.ttf",
+                  "impact.ttf", "Impact.ttf", "seguibl.ttf", "ariblk.ttf", "DejaVuSans-Bold.ttf"],
         "code": ["JetBrainsMono-Regular.ttf", "CascadiaMono.ttf", "consola.ttf",
                  "Menlo.ttc", "DejaVuSansMono.ttf"],
     },
     "caption": {"size": 76, "color": "#FFFFFF", "highlight": "#FFD400",
-                "shadow": "#000000", "shadow_blur": 10, "shadow_alpha": 210,
+                "stroke": 7, "stroke_color": "#000000",
+                "shadow": "#000000", "shadow_blur": 10, "shadow_alpha": 170,
                 "y": 0.66, "max_lines": 2, "margin_x": 90, "line_spacing": 1.12},
+    # big hook text (first seconds, section titles)
+    "title": {"size": 124, "y": 0.30, "max_lines": 3, "stroke": 10, "upper": True,
+              "line_spacing": 1.0, "shadow_blur": 14},
     "pill": {"size": 64, "color": "#FFFFFF", "bg": "#000000", "bg_alpha": 150,
              "pad_x": 36, "pad_y": 20, "radius": 34, "y": 0.66},
     "meme": {"width": 0.74, "y": 0.10, "border": 14, "radius": 28,
@@ -34,8 +41,17 @@ DEFAULTS: dict = {
              "bg": "#1E1E2E", "fg": "#CDD6F4", "title": "#9399B2",
              "keyword": "#CBA6F7", "string": "#A6E3A1", "comment": "#7F849C",
              "number": "#FAB387", "type": "#89B4FA"},
-    "anim": {"in": {"none": [0.0, 0], "up": [0.18, 14], "pop": [0.12, 34]},
-             "out": 0.12},
+    # Animation presets live in anim.py; these are the defaults per layer type.
+    # in: entrance, out: exit, loop: while on screen, text: per word / per code line.
+    "anim": {"defaults": {
+        "caption": {"in": "pop", "out": "fade", "loop": "none", "text": "highlight_pop"},
+        "title": {"in": "pop", "out": "pop", "loop": "pulse", "text": "words"},
+        "pill": {"in": "pop", "out": "fade", "loop": "none", "text": "none"},
+        "meme": {"in": "pop", "out": "pop", "loop": "none", "text": "none"},
+        "card": {"in": "pop", "out": "fade", "loop": "none", "text": "none"},
+        "code": {"in": "up", "out": "fade", "loop": "none", "text": "typewriter"},
+        "image": {"in": "fade", "out": "fade", "loop": "none", "text": "none"},
+    }},
     "safe": {"bottom": 0.18, "top": 0.06, "right_px": 140},
     "tempo": {"clip_min": 3.0, "clip_max": 8.0, "total_min": 35.0, "total_max": 50.0},
 }

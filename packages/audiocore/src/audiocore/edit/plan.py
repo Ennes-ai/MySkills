@@ -31,7 +31,7 @@ from pathlib import Path
 
 FRAME_ALIASES = {"native": "fill", "phone": "fill", "vcrop": "fill", "crop": "fill"}
 FRAME_MODES = ("fill", "pan", "zoom")
-LAYER_TYPES = ("caption", "pill", "meme", "card", "code", "image")
+LAYER_TYPES = ("caption", "title", "pill", "meme", "card", "code", "image")
 EMOJI = re.compile("[\U0001F300-\U0001FAFF☀-➿\U0001F000-\U0001F2FF]")
 EPS = 1e-3
 
@@ -162,14 +162,25 @@ def check(plan: dict, style: dict, probe=None) -> tuple[list[str], list[str]]:
             warns.append(f"{tag}: ends at {b:.2f} s, video is {t:.2f} s (cut short)")
         if L["type"] in ("meme", "card", "image") and not resolve(plan, L.get("image", "")).is_file():
             errors.append(f"{tag}: image not found: {L.get('image')}")
-        if L["type"] in ("caption", "pill") and not str(L.get("text", "")).strip():
+        if L["type"] in ("caption", "title", "pill") and not str(L.get("text", "")).strip():
             errors.append(f"{tag}: empty text")
         if L["type"] == "code" and not str(L.get("code", "")).strip():
             errors.append(f"{tag}: empty code")
-        anim = L.get("anim", "up" if L["type"] != "meme" else "pop")
-        if anim not in style["anim"]["in"]:
-            errors.append(f"{tag}: anim '{anim}' unknown (use {', '.join(style['anim']['in'])})")
-        L["anim"] = anim
+        from .anim import IN, LOOP, OUT, TEXT
+        d = style["anim"]["defaults"].get(L["type"], {})
+        chans = {"anim": (L.get("anim", d.get("in", "none")), IN),
+                 "anim_out": (L.get("anim_out", d.get("out", "fade")), OUT),
+                 "loop": (L.get("loop", d.get("loop", "none")), LOOP),
+                 "text_anim": (L.get("text_anim", d.get("text", "none")), TEXT)}
+        for key, (val, allowed) in chans.items():
+            if val not in allowed:
+                errors.append(f"{tag}: {key} '{val}' unknown (use {', '.join(allowed)})")
+            L[key] = val
+        if L["text_anim"] != "none" and L["type"] not in ("caption", "title", "code"):
+            warns.append(f"{tag}: text_anim only works on caption, title and code")
+        if L.get("words") and len(L["words"]) != len(str(L.get("text", "")).split()):
+            warns.append(f"{tag}: {len(L['words'])} word times for "
+                         f"{len(str(L.get('text', '')).split())} words (timing spread evenly instead)")
         if EMOJI.search(str(L.get("text", "")) + str(L.get("label", ""))):
             warns.append(f"{tag}: contains emoji (style: no emoji)")
 

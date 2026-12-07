@@ -17,8 +17,11 @@ Promise → proof from the original → our first version / the code → "but so
 - Tighten pauses longer than 0.6 s.
 
 ## Captions
-- Max 2 lines, centred, white with a soft shadow; one key word highlighted when it helps.
-- One phrase per caption, not word-by-word karaoke.
+- Max 2 lines, centred, white with a black outline and soft shadow; one key word highlighted when it helps.
+- One phrase per caption. Captions pop in; the stressed word pops in when it is spoken (`highlight_pop`, the default).
+- Word-by-word (`words`) or `karaoke` only for a short punchy stretch (one section), never the whole video.
+- Hook: a big `title` over the picture from the first frame (`pop`, not `drop`: the first frame must already show it).
+- Movement serves reading: at most one looping layer on screen, loops subtle (`pulse`, `float`).
 - Keep text above the bottom 18 % and clear of the right-side buttons.
 
 ## Memes and inserts

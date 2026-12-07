@@ -1,6 +1,6 @@
 """Execute a checked plan with FFmpeg.
 
-1. layers  -> build/layers/NN.png                (overlays.py)
+1. layers  -> build/layers/NN.png (still) and build/anim/NN/ (animated frames, anim.py)
 2. clips   -> build/clips/NN.mkv  framing, patches, levelled audio + sfx,
               cached: a clip is re-encoded only when its spec changed
 3. concat  -> build/joined.mkv    hard cuts, stream copy
@@ -22,7 +22,8 @@ from pathlib import Path
 
 import numpy as np
 
-from .overlays import render_layer, safe_zone_issues
+from .anim import Spec, assign_word_times, cache_key, render_sequence
+from .overlays import layer_parts, safe_zone_issues
 from .plan import resolve
 
 SR = 48000
@@ -176,16 +177,34 @@ def build(plan: dict, style: dict, out: Path, draft: bool = False, log=print) ->
     (work / "layers").mkdir(parents=True, exist_ok=True)
 
     layer_notes = []
-    layer_files = []
+    layer_files = []   # static PNG per layer (also what the CapCut export uses)
+    layer_anims = []   # (concat list, band top) or None for a still overlay
     for j, L in enumerate(plan.get("layers") or [], 1):
         img_path = resolve(plan, L["image"]) if L.get("image") else None
-        img, info = render_layer(L, style, img_path)
+        parts, img, info = layer_parts(L, style, img_path, L.get("text_anim", "none"))
         f = work / "layers" / f"{j:02d}_{L['type']}.png"
         img.save(f)
         layer_files.append(f)
         for issue in safe_zone_issues(info, style, L["type"]):
             layer_notes.append(f"layer {j} ({L['type']}): {issue}")
-    log(f"katmanlar: {len(layer_files)} PNG")
+        a, b = L["from"], min(L["to"], total)
+        spec = Spec(L.get("anim", "none"), L.get("anim_out", "fade"), L.get("loop", "none"),
+                    L.get("text_anim", "none"), has_out=b < total - 0.01)
+        if spec.is_static or not parts or b - a <= 0:
+            layer_anims.append(None)
+            continue
+        assign_word_times(parts, L, spec, b - a)
+        seq = work / "anim" / f"{j:02d}"
+        key = cache_key(L, spec, style, fps, f"{b - a:.3f}|{img_path.stat().st_mtime if img_path else ''}")
+        lst, kf = seq / "concat.txt", seq / "key.json"
+        if lst.is_file() and kf.is_file() and json.loads(kf.read_text())["key"] == key:
+            top = json.loads(kf.read_text())["top"]
+        else:
+            lst, top = render_sequence(parts, spec, b - a, fps, W, H, seq)
+            kf.write_text(json.dumps({"key": key, "top": top}))
+        layer_anims.append((lst, top))
+    n_anim = sum(1 for x in layer_anims if x)
+    log(f"katmanlar: {len(layer_files)} ({n_anim} animasyonlu)")
 
     clip_files, clip_audio = [], []
     for i, c in enumerate(plan["clips"], 1):
@@ -238,21 +257,18 @@ def build(plan: dict, style: dict, out: Path, draft: bool = False, log=print) ->
     # video graph: joined video + layers
     vg = []
     last = "0:v"
-    a_in = style["anim"]["in"]
-    a_out = float(style["anim"]["out"])
-    for j, (L, f) in enumerate(zip(plan.get("layers") or [], layer_files), 1):
-        inputs.append(["-loop", "1", "-framerate", str(fps), "-t", f"{total:.3f}", "-i", str(f)])
-        idx = len(inputs) - 1
+    for j, (L, f, an) in enumerate(zip(plan.get("layers") or [], layer_files, layer_anims), 1):
         a, b = L["from"], min(L["to"], total)
-        din, dy = a_in[L["anim"]]
-        chain = "format=rgba"
-        if din > 0:
-            chain += f",fade=t=in:st={a:.3f}:d={din}:alpha=1"
-        if a_out > 0 and b < total - 0.01:
-            chain += f",fade=t=out:st={max(b - a_out, a):.3f}:d={a_out}:alpha=1"
-        vg.append(f"[{idx}:v]{chain}[l{j}]")
-        y = f"{dy}*clip(1-(t-{a:.3f})/{din},0,1)" if din > 0 and dy else "0"
-        vg.append(f"[{last}][l{j}]overlay=x=0:y='{y}':enable='between(t,{a:.3f},{b:.3f})'[o{j}]")
+        if an is None:
+            inputs.append(["-loop", "1", "-framerate", str(fps), "-t", f"{total:.3f}", "-i", str(f)])
+            vg.append(f"[{len(inputs) - 1}:v]format=rgba[l{j}]")
+            y = "0"
+        else:
+            lst, top = an
+            inputs.append(["-f", "concat", "-safe", "0", "-i", str(lst)])
+            vg.append(f"[{len(inputs) - 1}:v]fps={fps},format=rgba,setpts=PTS-STARTPTS+{a:.3f}/TB[l{j}]")
+            y = str(top)
+        vg.append(f"[{last}][l{j}]overlay=x=0:y={y}:eof_action=pass:enable='between(t,{a:.3f},{b:.3f})'[o{j}]")
         last = f"o{j}"
     vg.append(f"[{last}]format=yuv420p[v]" if last != "0:v" else "[0:v]format=yuv420p[v]")
     graph = ";\n".join([agraph, anorm] + vg)

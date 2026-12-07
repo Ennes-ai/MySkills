@@ -188,3 +188,46 @@ def test_auto_captions_split_long_runs_and_keep_manual_captions():
     plan, dropped = merge_into_plan(plan, layers)
     texts = [l["text"] for l in plan["layers"]]
     assert "elle" in texts and "eski" not in texts and dropped >= 1
+
+
+def test_anim_pop_overshoots_then_settles():
+    from audiocore.edit.anim import Spec, layer_state
+    spec = Spec("pop", "fade", "none", "none", has_out=True)
+    scales = [layer_state(spec, t / 100, 2.0, 1080)["s"] for t in range(0, 40)]
+    assert scales[0] < 0.7 and max(scales) > 1.02 and abs(scales[-1] - 1) < 1e-6
+    assert layer_state(spec, 1.95, 2.0, 1080)["a"] < 0.5          # fading out at the end
+    assert layer_state(Spec("pop", "fade", has_out=False), 1.95, 2.0, 1080)["a"] == 1
+
+
+def test_words_appear_at_their_spoken_time_and_karaoke_recolours():
+    from audiocore.edit.anim import Spec, assign_word_times, part_state
+    from audiocore.edit.overlays import layer_parts
+    from audiocore.edit.style import load_style
+    style = load_style(None)
+    L = {"type": "caption", "text": "ve hazır oldu", "from": 10.0, "to": 12.0,
+         "words": [[10.0, 10.3], [10.4, 10.9], [11.0, 11.5]]}
+    parts, img, info = layer_parts(L, style, None, "words")
+    assert [p.kind for p in parts] == ["word"] * 3 and img.getbbox()
+    spec = Spec("pop", "fade", "none", "words")
+    assign_word_times(parts, L, spec, 2.0)
+    assert part_state(spec, parts[2], 0.5)[0]["a"] == 0          # third word not said yet
+    assert part_state(spec, parts[2], 1.3)[0]["a"] == 1
+    k = Spec("none", "fade", "none", "karaoke")
+    assert part_state(k, parts[1], 0.6)[1] is True and part_state(k, parts[0], 0.6)[1] is False
+
+
+def test_static_stretches_are_written_once(tmp_path):
+    from audiocore.edit.anim import Spec, assign_word_times, render_sequence
+    from audiocore.edit.overlays import layer_parts
+    from audiocore.edit.style import load_style
+    style = load_style(None)
+    L = {"type": "code", "code": "a = 1\nb = 2\nprint(a + b)", "from": 0, "to": 4}
+    spec = Spec("up", "fade", "none", "typewriter")
+    parts, _, _ = layer_parts(L, style, None, "typewriter")
+    assert [p.kind for p in parts] == ["base", "line", "line", "line"]
+    assign_word_times(parts, L, spec, 4.0)
+    lst, top = render_sequence(parts, spec, 4.0, 30, 1080, 1920, tmp_path)
+    pngs = list(tmp_path.glob("*.png"))
+    assert 5 < len(pngs) < 60                      # 120 frames, most identical
+    total = sum(float(x.split()[1]) for x in lst.read_text().splitlines() if x.startswith("duration"))
+    assert abs(total - 4.0) < 0.05

@@ -62,38 +62,98 @@ def _canvas(style: dict) -> Image.Image:
     return Image.new("RGBA", (c["width"], c["height"]), (0, 0, 0, 0))
 
 
-def caption(layer: dict, style: dict) -> tuple[Image.Image, dict]:
-    cs = style["caption"]
-    img = _canvas(style)
-    W, H = img.size
-    max_w = W - 2 * max(cs["margin_x"], style["safe"]["right_px"])  # centred: clear the buttons
-    font, lines, size = fit_text(layer["text"], style, "caption", int(layer.get("size", cs["size"])),
-                                 max_w, cs["max_lines"])
+def upper(text: str) -> str:
+    """Upper case; Turkish text keeps its dotted İ (str.upper turns i into I)."""
+    if any(ch in "çğıöşüÇĞİÖŞÜ" for ch in text):
+        text = text.replace("i", "İ").replace("ı", "I")
+    return text.upper()
+
+
+TEXT_ROLES = {"caption": "caption", "title": "title"}
+
+
+def _text_style(layer: dict, style: dict) -> dict:
+    """caption or title settings, with the layer's own overrides."""
+    base = dict(style["caption"])
+    if layer.get("type") == "title":
+        base.update(style["title"])
+    for k in ("size", "y", "color", "stroke", "stroke_color", "max_lines", "upper"):
+        if k in layer:
+            base[k] = layer[k]
+    if "highlight_color" in layer:   # "highlight" itself is the list of words
+        base["highlight"] = layer["highlight_color"]
+    return base
+
+
+def word_sprite(word: str, font, color, ts: dict) -> tuple[Image.Image, tuple[int, int]]:
+    """One word with stroke and soft shadow on its own small canvas.
+    Returns (sprite, offset): paste the sprite at (text_x + offset[0], text_y + offset[1])."""
+    stroke = int(ts.get("stroke", 0))
+    blur = int(ts.get("shadow_blur", 0))
+    sdy = 4 + stroke // 2
+    pad = stroke + 2 * blur + sdy + 4
+    x0, y0, x1, y1 = font.getbbox(word, stroke_width=stroke)
+    w, h = int(x1 - min(x0, 0)) + 2 * pad, int(y1 - min(y0, 0)) + 2 * pad
+    ox, oy = pad - min(x0, 0), pad - min(y0, 0)
+    img = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    if ts.get("shadow_alpha", 0) > 0:
+        sh = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+        ImageDraw.Draw(sh).text((ox, oy + sdy), word, font=font, stroke_width=stroke,
+                                fill=_rgb(ts["shadow"], ts["shadow_alpha"]),
+                                stroke_fill=_rgb(ts["shadow"], ts["shadow_alpha"]))
+        img = Image.alpha_composite(img, sh.filter(ImageFilter.GaussianBlur(blur)) if blur else sh)
+    d = ImageDraw.Draw(img)
+    d.text((ox, oy), word, font=font, fill=_rgb(color), stroke_width=stroke,
+           stroke_fill=_rgb(ts.get("stroke_color", "#000000")))
+    return img, (-int(ox), -int(oy))
+
+
+def text_words(layer: dict, style: dict) -> tuple[list[dict], dict]:
+    """Lay out a caption/title word by word.
+
+    Returns (words, info). Each word: {"text", "sprite", "alt" (same word in the
+    highlight colour), "pos" (top-left on the canvas), "highlight", "line"}.
+    """
+    ts = _text_style(layer, style)
+    W, H = style["canvas"]["width"], style["canvas"]["height"]
+    role = TEXT_ROLES.get(layer.get("type", "caption"), "caption")
+    text = str(layer["text"])
+    if ts.get("upper"):
+        text = upper(text)
+    max_w = W - 2 * max(ts["margin_x"], style["safe"]["right_px"])  # centred: clear the buttons
+    font, lines, size = fit_text(text, style, role, int(ts["size"]), max_w, int(ts["max_lines"]))
     hl = {_norm(w) for w in ([layer["highlight"]] if isinstance(layer.get("highlight"), str)
                              else layer.get("highlight") or [])}
-    line_h = int(size * cs["line_spacing"])
+    line_h = int(size * ts["line_spacing"])
     block_h = line_h * len(lines)
-    y0 = int(H * float(layer.get("y", cs["y"])) - block_h / 2)
-
-    text_l = Image.new("RGBA", img.size, (0, 0, 0, 0))
-    shadow = Image.new("RGBA", img.size, (0, 0, 0, 0))
-    dt, ds = ImageDraw.Draw(text_l), ImageDraw.Draw(shadow)
+    y0 = int(H * float(ts["y"]) - block_h / 2)
     space = font.getlength(" ")
-    x_min, x_max = W, 0
+    words, x_min, x_max = [], W, 0
     for i, line in enumerate(lines):
         lw = font.getlength(line)
         x = (W - lw) / 2
         x_min, x_max = min(x_min, x), max(x_max, x + lw)
         y = y0 + i * line_h
         for w in line.split(" "):
-            color = cs["highlight"] if _norm(w) in hl else cs["color"]
-            dt.text((x, y), w, font=font, fill=_rgb(color))
-            ds.text((x, y + 4), w, font=font, fill=_rgb(cs["shadow"], cs["shadow_alpha"]))
+            if not w:
+                continue
+            is_hl = _norm(w) in hl
+            spr, off = word_sprite(w, font, ts["highlight"] if is_hl else ts["color"], ts)
+            alt, _ = word_sprite(w, font, ts["highlight"], ts)
+            words.append({"text": w, "sprite": spr, "alt": alt, "highlight": is_hl, "line": i,
+                          "pos": (int(x + off[0]), int(y + off[1]))})
             x += font.getlength(w) + space
-    shadow = shadow.filter(ImageFilter.GaussianBlur(cs["shadow_blur"]))
-    img = Image.alpha_composite(Image.alpha_composite(img, shadow), text_l)
-    return img, {"box": (int(x_min), y0, int(x_max), y0 + block_h), "lines": len(lines),
-                 "size": size}
+    return words, {"box": (int(x_min), y0, int(x_max), y0 + block_h), "lines": len(lines),
+                   "size": size}
+
+
+def caption(layer: dict, style: dict) -> tuple[Image.Image, dict]:
+    """Caption or title at rest (all words visible): the static PNG."""
+    words, info = text_words(layer, style)
+    img = _canvas(style)
+    for w in words:
+        img.alpha_composite(w["sprite"], (max(w["pos"][0], 0), max(w["pos"][1], 0)))
+    return img, info
 
 
 def pill(layer: dict, style: dict) -> tuple[Image.Image, dict]:
@@ -215,13 +275,16 @@ def code(layer: dict, style: dict) -> tuple[Image.Image, dict]:
         d.text((x0 + (card_w - tf.getlength(layer["title"])) / 2, y0 + bar // 2 - 15), layer["title"],
                font=tf, fill=_rgb(cs["title"]))
     y = y0 + bar + cs["pad"] // 2
+    line_boxes = [(x0 + 8, y + k * line_h - 4, x0 + card_w - 8, y + (k + 1) * line_h - 4)
+                  for k in range(len(lines))]
     for ln in lines:
         x = x0 + cs["pad"]
         for text, color in _tokens(ln, cs):
             d.text((x, y), text, font=font, fill=_rgb(color))
             x += font.getlength(text)
         y += line_h
-    return img, {"box": (x0, y0, x0 + card_w, y0 + card_h), "size": size}
+    return img, {"box": (x0, y0, x0 + card_w, y0 + card_h), "size": size, "line_boxes": line_boxes,
+                 "blank": [i for i, ln in enumerate(lines) if not ln.strip()]}
 
 
 def picture(layer: dict, style: dict, image_path: Path) -> tuple[Image.Image, dict]:
@@ -241,7 +304,7 @@ def picture(layer: dict, style: dict, image_path: Path) -> tuple[Image.Image, di
 
 def render_layer(layer: dict, style: dict, image_path: Path | None = None) -> tuple[Image.Image, dict]:
     t = layer["type"]
-    if t == "caption":
+    if t in ("caption", "title"):
         return caption(layer, style)
     if t == "pill":
         return pill(layer, style)
@@ -262,9 +325,9 @@ def safe_zone_issues(info: dict, style: dict, kind: str) -> list[str]:
     s = style["safe"]
     x0, y0, x1, y1 = info["box"]
     out = []
-    if kind in ("caption", "pill", "code", "meme", "card") and y1 > H * (1 - s["bottom"]):
+    if kind in ("caption", "title", "pill", "code", "meme", "card") and y1 > H * (1 - s["bottom"]):
         out.append(f"reaches the bottom {s['bottom']:.0%} (covered by caption/likes UI)")
-    if kind in ("caption", "pill") and x1 > W - s["right_px"] and y1 > H * 0.45:
+    if kind in ("caption", "title", "pill") and x1 > W - s["right_px"] and y1 > H * 0.45:
         out.append("runs under the right-side buttons")
     if y0 < H * s["top"]:
         out.append(f"starts in the top {s['top']:.0%}")
@@ -274,3 +337,43 @@ def safe_zone_issues(info: dict, style: dict, kind: str) -> list[str]:
     if info.get("lines", 0) > style["caption"]["max_lines"]:
         out.append(f"{info['lines']} lines (style max {style['caption']['max_lines']})")
     return out
+
+
+def _block(img: Image.Image) -> list:
+    """The whole layer as one part, cropped to what is drawn."""
+    from .anim import Part
+    box = img.getbbox()
+    if not box:
+        return []
+    return [Part(sprite=img.crop(box), pos=(box[0], box[1]))]
+
+
+def layer_parts(layer: dict, style: dict, image_path: Path | None, text_anim: str):
+    """Split a layer into animatable parts. Returns (parts, rest image, info).
+
+    caption/title -> one part per word (with a highlight-colour twin);
+    code with text_anim -> the empty card plus one part per code line;
+    everything else -> one part.
+    """
+    from .anim import Part
+    t = layer["type"]
+    if t in ("caption", "title") and text_anim != "none":
+        words, info = text_words(layer, style)
+        img, _ = caption(layer, style)
+        parts = [Part(sprite=w["sprite"], pos=w["pos"], alt=w["alt"], highlight=w["highlight"],
+                      kind="word") for w in words]
+        return parts, img, info
+    if t == "code" and text_anim != "none":
+        img, info = code(layer, style)
+        lines = str(layer["code"]).expandtabs(4).rstrip("\n").split("\n")
+        blank, _ = code({**layer, "code": "\n".join(" " * len(ln) for ln in lines)}, style)
+        parts = _block(blank)
+        for p in parts:
+            p.kind = "base"
+        for k, (x0, y0, x1, y1) in enumerate(info["line_boxes"]):
+            if k in info["blank"]:
+                continue
+            parts.append(Part(sprite=img.crop((x0, y0, x1, y1)), pos=(x0, y0), kind="line"))
+        return parts, img, info
+    img, info = render_layer(layer, style, image_path)
+    return _block(img), img, info

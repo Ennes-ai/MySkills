@@ -44,11 +44,24 @@ There are no blurred-background or letterbox modes on purpose (style rule).
 
 ## Layers
 
-All layers are drawn as 1080×1920 transparent PNGs (see `build/layers/`) and placed with `anim` in: `up` (0.18 s fade + 14 px rise, the default), `pop` (0.12 s + 34 px, the default for memes) or `none`, and a 0.12 s fade out.
+Every layer is drawn on the 1080×1920 canvas (still PNG in `build/layers/`, used by the CapCut export) and animated frame by frame (`build/anim/`). Four animation channels per layer; defaults per type come from `style.json` → `anim.defaults`:
+
+| Key | Values | Notes |
+|---|---|---|
+| `anim` (entrance) | `none` `fade` `up` `pop` `zoom` `drop` `spin` `slide_left` `slide_right` | `pop` overshoots and settles (0.28 s); `drop` falls in with a bounce (0.5 s) |
+| `anim_out` (exit) | `none` `fade` `down` `pop` `zoom` `slide_left` `slide_right` | skipped when the layer runs to the end of the video |
+| `loop` (while shown) | `none` `pulse` `float` `shake` `wiggle` | subtle; starts after the entrance |
+| `text_anim` (per part) | `none` `words` `typewriter` `karaoke` `highlight_pop` | caption/title: per word; code: `typewriter` reveals line by line |
+
+- `words`: each word pops in. `typewriter`: each word or code line appears. `karaoke`: the word being spoken turns the highlight colour and grows a little. `highlight_pop`: the `highlight` words pop in big when spoken.
+- Word timing comes from `"words": [[start, end], ...]` (timeline seconds, one pair per word; `reels.py captions` writes it). Without it the words are spread evenly.
+
+Defaults: caption `pop` + `highlight_pop`; title `pop` + `words` + `pulse`; code `up` + `typewriter`; meme/card `pop`; image `fade`.
 
 | Type | Keys |
 |---|---|
-| `caption` | `text`, `highlight` (word or list, drawn yellow), `y` (block centre, 0-1), `size`. Wraps to ≤ 2 lines; shrinks if needed. `"auto": true` marks captions written by `reels.py captions`; re-running it replaces only those. |
+| `title` | `text`, `highlight`, `y` (0.30), `size` (124), `upper` (true): big hook / section text in the display font (`fonts.title`: Anton, Bebas Neue, Montserrat Black if installed, else Impact), thick outline, up to 3 lines. |
+| `caption` | `text`, `highlight` (word or list, drawn yellow), `words` (spoken times), `y` (block centre, 0-1), `size`, `color`, `highlight_color`, `stroke`. Wraps to ≤ 2 lines; shrinks if needed. `"auto": true` marks captions written by `reels.py captions`; re-running it replaces only those. |
 | `pill` | `text`, `y`: text on a dark rounded pill, for bright backgrounds. |
 | `meme` | `image`, `label` (white with black outline), `y`, `width`. White rounded card near the top. `to` defaults to `from` + 1.3 s. |
 | `code` | `code`, `title`, `y`, `size`. Dark editor card with simple highlighting. Keep lines ≤ 36 characters or the font shrinks below phone-readable size (flagged). |
