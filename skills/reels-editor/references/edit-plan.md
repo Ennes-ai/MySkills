@@ -68,6 +68,16 @@ Defaults: caption `pop` + `highlight_pop`; title `pop` + `words` + `pulse`; code
 | `card` | `image`, `y` (top), `width` (0.9), `max_h` (0.6): a screenshot (code, UI, a comment) floating over the footage with rounded corners and a shadow, no border. Crop it to the panel first. |
 | `image` | `image`, `x`, `y`, `width`: any PNG; a full 1080×1920 PNG is used as is. |
 
+## Punches (emphasis)
+
+```json
+"punches": [{"at": 6.3, "zoom": 1.12, "dur": 0.5, "sfx": "swish", "sfx_gain_db": -10}]
+```
+
+A quick zoom on the picture (text layers stay unzoomed on top) with a sound, on the timeline second `at`. Defaults come from `style.json` → `punch`. `reels.py emphasis <rendered.mp4> --plan plan.json` (or `captions ... --punch`) places them on the words the narrator stresses most, measured like voice-sense: louder or higher than the words within ±2 s, never on filler words, at least 4 s apart, about one per 7 s. Those carry `"auto": true` and are replaced on re-run; hand-placed punches stay.
+
+Built-in sounds, synthesised on first use (no licences): `pop`, `swish`, `whoosh`, `impact`, `tick`. They work anywhere a sound file is expected (`sfx.file` too).
+
 ## Sound
 
 Each clip is levelled to −17 LUFS, then limited; sfx are mixed on top; clips are joined with 4-8 ms fades so hard cuts don't click; music (optional) is mixed under and faded out over the last second; the whole mix is brought to −14 LUFS with two-pass loudnorm (linear gain). loudnorm never runs on single clips: on a silent clip it produces NaN.

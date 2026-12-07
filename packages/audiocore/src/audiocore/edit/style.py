@@ -52,6 +52,8 @@ DEFAULTS: dict = {
         "code": {"in": "up", "out": "fade", "loop": "none", "text": "typewriter"},
         "image": {"in": "fade", "out": "fade", "loop": "none", "text": "none"},
     }},
+    # voice-sense emphasis -> quick zoom + sound (punches in plan.json)
+    "punch": {"zoom": 1.12, "dur": 0.5, "sfx": "swish", "sfx_gain_db": -10},
     "safe": {"bottom": 0.18, "top": 0.06, "right_px": 140},
     "tempo": {"clip_min": 3.0, "clip_max": 8.0, "total_min": 35.0, "total_max": 50.0},
 }

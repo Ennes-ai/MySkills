@@ -88,7 +88,8 @@ def test_full_render(tmp_path):
         "layers": [
             {"type": "caption", "text": "İlk deneme", "highlight": "deneme", "from": 0, "to": 2.5},
             {"type": "meme", "image": "meme.png", "label": "OLDU", "from": 3.2},
-            {"type": "code", "code": "x = 1", "from": 4.6, "to": 6.5, "anim": "none"}]}), encoding="utf-8")
+            {"type": "code", "code": "x = 1", "from": 4.6, "to": 6.5, "anim": "none"}],
+        "punches": [{"at": 1.2, "sfx": "pop"}, {"at": 4.0, "zoom": 1.2, "sfx": ""}]}), encoding="utf-8")
 
     from audiocore.edit.qa import check_output
     from audiocore.edit.render import build
@@ -231,3 +232,40 @@ def test_static_stretches_are_written_once(tmp_path):
     assert 5 < len(pngs) < 60                      # 120 frames, most identical
     total = sum(float(x.split()[1]) for x in lst.read_text().splitlines() if x.startswith("duration"))
     assert abs(total - 4.0) < 0.05
+
+
+def _u(text, start, db, st=0.0):
+    from types import SimpleNamespace
+    return SimpleNamespace(text=text, start=start, end=start + 0.3, delta_db=db, pitch_st=st)
+
+
+def test_punches_pick_stressed_words_spaced_apart():
+    from audiocore.edit.punch import find_punches
+    units = [_u(f"kelime{i}", i * 0.4, 0.0) for i in range(60)]          # 24 s of even narration
+    units[5] = _u("hazır", 2.0, 8.0)                                     # clearly stressed
+    units[7] = _u("bulut", 2.8, 7.0)                                     # stressed but too close
+    units[30] = _u("dağlar", 12.0, 1.0, st=12.0)                        # stressed by pitch only
+    units[45] = _u("biraz", 18.0, 9.0)                                   # filler: never punched
+    ps = find_punches(units, 24.0, offset=1.0)
+    assert [p["word"] for p in ps] == ["hazır", "dağlar"]
+    assert ps[0]["at"] == 3.0 and all(p["auto"] for p in ps)
+
+
+def test_zoom_expression_peaks_at_punch_and_returns_to_one():
+    from audiocore.edit.punch import zoom_expr
+    expr = zoom_expr([{"at": 2.0, "dur": 0.5, "zoom": 1.12}])
+    py = expr.replace("PI", "math.pi").replace("if(", "_if(").replace("between(", "_between(")
+    import math
+    env = {"math": math, "sin": math.sin, "cos": math.cos,
+           "_if": lambda c, a, b: a if c else b, "_between": lambda t, a, b: a <= t <= b}
+    z = lambda t: eval(py, {**env, "t": t})
+    assert z(1.9) == 1 and abs(z(2.07) - 1.12) < 1e-3 and z(2.3) < 1.12 and z(2.6) == 1
+
+
+def test_builtin_sounds_are_synthesised_once(tmp_path):
+    from audiocore.edit.punch import BUILTIN_SFX, builtin_sfx
+    import soundfile as sf
+    for name in BUILTIN_SFX:
+        f = builtin_sfx(name, tmp_path)
+        x, sr = sf.read(f)
+        assert sr == 48000 and 0.7 < abs(x).max() <= 0.81

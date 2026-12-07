@@ -31,7 +31,7 @@ Promise → proof from the original → our first version / the code → "but so
 ## Never
 - Blurred-background card layouts (letterboxed 16:9 in 9:16).
 - Covering the game's own UI with our own cards.
-- Zooming on every clip.
+- Zooming on every clip. Punch-ins only on real voice emphasis, about one per 7 s (`reels.py emphasis`).
 - Emoji in captions.
 - A silent video.
 

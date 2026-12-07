@@ -73,6 +73,17 @@ def resolve(plan: dict, rel: str) -> Path:
     return p if p.is_absolute() else Path(plan["_base"]) / p
 
 
+def sound(plan: dict, name: str) -> Path:
+    """A sound file of the plan, or a built-in synthesised one by name ("pop", "whoosh"...)."""
+    from .punch import BUILTIN_SFX, builtin_sfx
+    p = resolve(plan, name)
+    if not p.is_file() and name in BUILTIN_SFX:
+        import os
+        home = Path(os.environ.get("AUDIOCORE_HOME") or Path.home() / ".audiocore")
+        return builtin_sfx(name, home / "sfx")
+    return p
+
+
 def check(plan: dict, style: dict, probe=None) -> tuple[list[str], list[str]]:
     """Validate the plan and fill in derived fields (clip t0, frame mode).
 
@@ -130,7 +141,7 @@ def check(plan: dict, style: dict, probe=None) -> tuple[list[str], list[str]]:
         c["frame"] = fr
 
         for s in c.get("sfx") or []:
-            if not resolve(plan, s.get("file", "")).is_file():
+            if not sound(plan, s.get("file", "")).is_file():
                 errors.append(f"{tag}: sound effect not found: {s.get('file')}")
             if not 0 <= float(s.get("at", 0)) < dur:
                 warns.append(f"{tag}: sfx at {s.get('at')} s is outside the clip (0-{dur:.2f})")
@@ -183,6 +194,23 @@ def check(plan: dict, style: dict, probe=None) -> tuple[list[str], list[str]]:
                          f"{len(str(L.get('text', '')).split())} words (timing spread evenly instead)")
         if EMOJI.search(str(L.get("text", "")) + str(L.get("label", ""))):
             warns.append(f"{tag}: contains emoji (style: no emoji)")
+
+    ps = style["punch"]
+    for k, pu in enumerate(plan.get("punches") or [], 1):
+        tag = f"punch {k}"
+        for key in ("zoom", "dur", "sfx", "sfx_gain_db"):
+            pu.setdefault(key, ps[key])
+        if not 0 <= float(pu.get("at", -1)) < t:
+            errors.append(f"{tag}: at {pu.get('at')} s is outside the video (0-{t:.2f})")
+        if not 1.0 <= float(pu["zoom"]) <= 1.6:
+            errors.append(f"{tag}: zoom {pu['zoom']} (use 1.0-1.6; 1.08-1.15 reads as a punch)")
+        if not 0.15 <= float(pu["dur"]) <= 2.0:
+            errors.append(f"{tag}: dur {pu['dur']} s (use 0.15-2)")
+        if pu["sfx"] and not sound(plan, pu["sfx"]).is_file():
+            errors.append(f"{tag}: sound effect not found: {pu['sfx']}")
+    pts = sorted(float(p.get("at", 0)) for p in plan.get("punches") or [])
+    if any(b - a < 2.0 for a, b in zip(pts, pts[1:])):
+        warns.append("punches closer than 2 s apart: they stop feeling like emphasis")
 
     music = plan.get("music")
     if music and not resolve(plan, music.get("file", "")).is_file():

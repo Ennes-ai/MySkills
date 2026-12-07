@@ -28,7 +28,8 @@ NO_START = {"için", "gibi", "kadar", "ile", "da", "de", "mi", "mı", "mu", "mü
             "etmeyi", "etmek", "olarak", "sonra", "önce"}
 # Never highlighted: they are stressed in speech but carry no meaning on screen.
 NO_HIGHLIGHT = WEAK_END | NO_START | {"biraz", "şey", "yani", "artık", "gerçekten", "kesinlikle",
-                                      "really", "just", "so", "this", "that"}
+                                      "really", "just", "so", "this", "that", "even", "now",
+                                      "then", "gotta", "also", "still", "here", "there"}
 
 _SENTENCE_END = (".", "?", "!", "…")
 _SOFT_END = (",", ";", ":")

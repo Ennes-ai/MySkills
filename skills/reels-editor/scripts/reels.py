@@ -6,7 +6,8 @@
     python reels.py scan FOLDER                   # raw footage -> report for planning
     python reels.py render plan.json [--draft]    # plan -> finished video + QA sheets
     python reels.py qa VIDEO [--at 3.2 5.0]       # frame grid + loudness check
-    python reels.py captions VIDEO [--plan plan.json]  # captions from the narration
+    python reels.py captions VIDEO [--plan plan.json] [--punch]  # captions from the narration
+    python reels.py emphasis VIDEO [--plan plan.json]  # zoom + sound on stressed words
 
 Prints a compact report and writes report.txt, report.json and sheet.png
 (one frame per spoken phrase) to ~/.audiocore/reels/<video-name>/.
@@ -173,52 +174,101 @@ def cmd_render(args) -> int:
     return 0
 
 
-def cmd_captions(args) -> int:
-    """Caption layers from the narration's word timings; the stressed word is highlighted."""
+def _narration(args):
+    """Transcribe + voice-sense analysis of the narration; the plan if one was given.
+    Returns (words, analysis, plan or None, timeline end or None) or None on error."""
     from audiocore import analyze, load_audio
-    from audiocore.edit.captions import caption_layers, merge_into_plan
     from audiocore.transcribe import transcribe
 
     path = Path(args.source)
     if not path.is_file():
         print(f"error: file not found: {path}", file=sys.stderr)
-        return 1
+        return None
     y, sr = load_audio(path)
     words, language, device = transcribe(y, sr, language=args.lang, vocab=args.vocab)
     if not words:
         print("error: no speech found in the source.", file=sys.stderr)
-        return 1
+        return None
     # Clip-relative levels (no saved profile): only "louder than the rest of this clip" matters.
     a = analyze(y, sr, words=words, language=language, baseline=None, device=device)
-    levels = [u.delta_db for u in a.units]
-    until = None
-    plan = None
+    plan, until = None, None
     if args.plan:
         from audiocore.edit.plan import check, load_plan
         from audiocore.edit.style import load_style
         plan = load_plan(args.plan)
         check(plan, load_style(_style_dir(plan)))
         until = plan.get("_total")
+    return words, a, plan, until
+
+
+def _save_plan(plan_path: Path, update) -> None:
+    raw = json.loads(plan_path.read_text(encoding="utf-8"))
+    plan_path.with_suffix(".json.bak").write_text(json.dumps(raw, ensure_ascii=False, indent=2),
+                                                   encoding="utf-8")
+    raw = update(raw)
+    plan_path.write_text(json.dumps(raw, ensure_ascii=False, indent=2), encoding="utf-8")
+
+
+def _punches(a, until, args) -> list:
+    from audiocore.edit.punch import find_punches
+    total = until if until is not None else a.duration_s + args.offset
+    ps = find_punches(a.units, total, offset=args.offset)
+    for p in ps:
+        print(f"  vurgu {p['at']:6.2f}s  \"{p['word']}\" (+{p['score']:.1f})")
+    print(f"{len(ps)} vurgu anı (yakınlaştırma + ses efekti)")
+    return ps
+
+
+def cmd_captions(args) -> int:
+    """Caption layers from the narration's word timings; the stressed word is highlighted."""
+    from audiocore.edit.captions import caption_layers, merge_into_plan
+    from audiocore.edit.punch import merge_punches
+
+    got = _narration(args)
+    if got is None:
+        return 1
+    words, a, plan, until = got
+    levels = [u.delta_db for u in a.units]
     layers = caption_layers(words, levels, offset=args.offset, until=until)
     for l in layers:
         hl = f"  [{', '.join(l['highlight'])}]" if l.get("highlight") else ""
         print(f"{l['from']:6.2f}-{l['to']:6.2f}  {l['text']}{hl}")
     print(f"{len(layers)} altyazı · vurgu: {sum(1 for l in layers if l.get('highlight'))}")
     print("Whisper'ın yanlış duyduğu kelimeleri (isimler, terimler) plan.json'da elle düzelt.")
+    punches = _punches(a, until, args) if args.punch else []
     if plan is None:
-        out = HOME / "reels" / _slug(path.stem) / "captions.json"
+        out = HOME / "reels" / _slug(Path(args.source).stem) / "captions.json"
         out.parent.mkdir(parents=True, exist_ok=True)
-        out.write_text(json.dumps(layers, ensure_ascii=False, indent=2), encoding="utf-8")
-        print(f"katmanlar: {out} (plan.json'daki \"layers\" listesine ekle)")
+        out.write_text(json.dumps({"layers": layers, "punches": punches}, ensure_ascii=False, indent=2),
+                       encoding="utf-8")
+        print(f"katmanlar: {out} (plan.json'daki \"layers\" ve \"punches\" listelerine ekle)")
         return 0
-    plan_path = Path(args.plan)
-    raw = json.loads(plan_path.read_text(encoding="utf-8"))
-    plan_path.with_suffix(".json.bak").write_text(json.dumps(raw, ensure_ascii=False, indent=2),
-                                                   encoding="utf-8")
-    raw, dropped = merge_into_plan(raw, layers)
-    plan_path.write_text(json.dumps(raw, ensure_ascii=False, indent=2), encoding="utf-8")
-    note = f" ({dropped} tanesi elle yazılmış altyazıyla çakıştığı için atlandı)" if dropped else ""
-    print(f"plan güncellendi: {plan_path}{note} · yedek: {plan_path.with_suffix('.json.bak').name}")
+    dropped = []
+
+    def update(raw):
+        raw, n = merge_into_plan(raw, layers)
+        dropped.append(n)
+        return merge_punches(raw, punches) if args.punch else raw
+    _save_plan(Path(args.plan), update)
+    note = f" ({dropped[0]} tanesi elle yazılmış altyazıyla çakıştığı için atlandı)" if dropped[0] else ""
+    print(f"plan güncellendi: {args.plan}{note} · yedek: {Path(args.plan).with_suffix('.json.bak').name}")
+    return 0
+
+
+def cmd_emphasis(args) -> int:
+    """Punch-ins (zoom + sound) on the words the narrator stresses most."""
+    from audiocore.edit.punch import merge_punches
+
+    got = _narration(args)
+    if got is None:
+        return 1
+    _, a, plan, until = got
+    punches = _punches(a, until, args)
+    if plan is None:
+        print(json.dumps(punches, ensure_ascii=False, indent=2))
+        return 0
+    _save_plan(Path(args.plan), lambda raw: merge_punches(raw, punches))
+    print(f"plan güncellendi: {args.plan} (\"punches\")")
     return 0
 
 
@@ -331,15 +381,24 @@ def main() -> int:
     k.add_argument("--install", action="store_true", help="install into this computer's CapCut instead")
     k.set_defaults(func=cmd_capcut)
 
+    def narration_opts(sp):
+        sp.add_argument("source", help="rendered video, or the narration audio/video")
+        sp.add_argument("--plan", default=None, help="write the result into this plan.json "
+                        "(earlier automatic entries are replaced, hand-written ones kept)")
+        sp.add_argument("--offset", type=float, default=0.0,
+                        help="where the source starts on the plan's timeline (0 for the rendered video)")
+        sp.add_argument("--lang", default=None)
+        sp.add_argument("--vocab", nargs="*", default=None, help="names Whisper might mishear")
+
     cc = sub.add_parser("captions", help="caption layers from the narration (word timings)")
-    cc.add_argument("source", help="rendered video, or the narration audio/video")
-    cc.add_argument("--plan", default=None, help="write the captions into this plan.json "
-                    "(earlier auto captions are replaced, hand-written ones kept)")
-    cc.add_argument("--offset", type=float, default=0.0,
-                    help="where the source starts on the plan's timeline (0 for the rendered video)")
-    cc.add_argument("--lang", default=None)
-    cc.add_argument("--vocab", nargs="*", default=None, help="names Whisper might mishear")
+    narration_opts(cc)
+    cc.add_argument("--punch", action="store_true",
+                    help="also add punch-ins (zoom + sound) on the most stressed words")
     cc.set_defaults(func=cmd_captions)
+
+    em = sub.add_parser("emphasis", help="punch-ins (zoom + sound) on the most stressed words")
+    narration_opts(em)
+    em.set_defaults(func=cmd_emphasis)
 
     q = sub.add_parser("qa", help="frame grid + loudness check of a finished video")
     q.add_argument("video")

@@ -22,9 +22,10 @@ from pathlib import Path
 
 import numpy as np
 
+from .punch import zoom_expr
 from .anim import Spec, assign_word_times, cache_key, render_sequence
 from .overlays import layer_parts, safe_zone_issues
-from .plan import resolve
+from .plan import resolve, sound
 
 SR = 48000
 AFMT = f"aresample={SR},aformat=sample_fmts=fltp:channel_layouts=stereo"
@@ -126,7 +127,7 @@ def build_clip(plan: dict, c: dict, style: dict, out: Path, draft: bool = False)
         g.append(f"anullsrc=r={SR}:cl=stereo,atrim=0:{dur:.3f}[a0]")
     labels = ["[a0]"]
     for k, s in enumerate(c.get("sfx") or [], 1):
-        inputs.append(["-i", str(resolve(plan, s["file"]))])
+        inputs.append(["-i", str(sound(plan, s["file"]))])
         ms = int(round(float(s.get("at", 0)) * 1000))
         g.append(f"[{len(inputs) - 1}:a]{AFMT},volume={float(s.get('gain_db', 0)):.2f}dB,"
                  f"adelay={ms}:all=1[s{k}]")
@@ -239,6 +240,17 @@ def build(plan: dict, style: dict, out: Path, draft: bool = False, log=print) ->
                   f"[0:a][m]amix=inputs=2:normalize=0:duration=first[mix]")
     else:
         agraph = "[0:a]anull[mix]"
+    punches = [p for p in plan.get("punches") or [] if p.get("sfx")]
+    if punches:
+        agraph = agraph.replace("[mix]", "[mix0]")
+        labels = ["[mix0]"]
+        for k, pu in enumerate(punches, 1):
+            inputs.append(["-i", str(sound(plan, pu["sfx"]))])
+            ms = max(0, int(round(float(pu["at"]) * 1000)) - 40)  # sound leads the zoom a hair
+            agraph += (f";[{len(inputs) - 1}:a]{AFMT},volume={float(pu['sfx_gain_db']):.2f}dB,"
+                       f"adelay={ms}:all=1[pu{k}]")
+            labels.append(f"[pu{k}]")
+        agraph += f";{''.join(labels)}amix=inputs={len(labels)}:normalize=0:duration=first[mix]"
     ln = measure_loudnorm(inputs, agraph, work / "measure.txt", style)
     # the gain loudnorm applies, so exports (CapCut) can reproduce the level with plain volumes
     (work / "audio_norm.json").write_text(json.dumps(
@@ -257,6 +269,11 @@ def build(plan: dict, style: dict, out: Path, draft: bool = False, log=print) ->
     # video graph: joined video + layers
     vg = []
     last = "0:v"
+    if plan.get("punches"):  # zoom the picture only; text layers go on top unzoomed
+        z = zoom_expr(plan["punches"])
+        vg.append(f"[0:v]scale=w='trunc({W}*({z})/2)*2':h='trunc({H}*({z})/2)*2':eval=frame,"
+                  f"crop={W}:{H},setsar=1[pz]")
+        last = "pz"
     for j, (L, f, an) in enumerate(zip(plan.get("layers") or [], layer_files, layer_anims), 1):
         a, b = L["from"], min(L["to"], total)
         if an is None:
