@@ -305,3 +305,41 @@ def test_music_dip_and_hook_zoom_expressions():
     assert ev(d, 4.0) == 1 and abs(ev(d, 5.0) - 10 ** (-6 / 20)) < 1e-6 and ev(d, 5.6) == 1
     z = zoom_expr([], hook={"zoom": 1.08, "dur": 1.5}, hook_until=4.0)
     assert ev(z, 0) == 1 and abs(ev(z, 1.5) - 1.08) < 1e-6 and abs(ev(z, 3.9) - 1.08) < 1e-6 and ev(z, 4.1) == 1
+
+
+# --- music-led editing: beat grid, drop, motion hits ---------------------------
+
+def test_find_drop_skips_short_swell():
+    import numpy as np
+    from audiocore.edit.beats import find_drop
+    step = 0.25
+    db = np.full(160, -30.0)          # 40 s
+    db[16:22] = -18                   # 1.5 s swell at 4 s: not the drop
+    db[32:] = -15                     # main level from 8 s
+    assert abs(find_drop(db, step) - 8.0) < 0.3
+
+
+def test_cut_times_start_on_beat_and_count_beats():
+    from audiocore.edit.beats import cut_times
+    beats = [0.5 * i + 0.1 for i in range(40)]
+    m0, cuts = cut_times(beats, 4.0, [4, 2, 4])
+    assert abs(m0 - 4.1) < 1e-6
+    assert cuts == [0.0, 2.0, 3.0, 5.0]
+
+
+def test_cut_times_run_past_last_beat():
+    from audiocore.edit.beats import cut_times
+    beats = [0.5 * i for i in range(10)]
+    _, cuts = cut_times(beats, 3.0, [4, 4])
+    assert cuts[-1] == 4.0
+
+
+def test_motion_peaks_spacing():
+    import numpy as np
+    from audiocore.edit.beats import peaks
+    m = np.full(90, 5.0)
+    for i in (10, 12, 40, 70):        # 10 and 12 are one hit (closer than the gap)
+        m[i] = 20.0
+    m[12] = 25.0
+    ts = peaks(m, 30.0)
+    assert ts == [round(13 / 30, 3), round(41 / 30, 3), round(71 / 30, 3)]

@@ -96,6 +96,17 @@ On by default (style `hook`, `progress`, `music_mix`); a plan turns one off with
   - `duck`: the music steps back while the clips' own sound plays (narration, game audio), via a sidechain compressor; measured −4.5 dB on a narrated demo.
   - `dips`: a short `dip_db` breath in the music at each punch and each cut, so they land.
 
+## Music-led edits (no narration)
+
+Satisfying, montage and process videos are cut to the music instead of to speech:
+
+1. `reels.py beats music.mp3 --every 4 --shots 12` prints the tempo, the drop (where the track reaches its main level and stays) and the timeline cut times starting on the first beat of the drop. Put the printed `"start"` in `music.start`, and give each clip `dur` = the gap between two cut times. `--every 2` for faster cutting; mix 2 and 4.
+2. `reels.py hits video.mp4 --start 42.9 --dur 2` prints the hardest movements (hits, strokes) in a source window, in clip time: put each sound effect there (`sfx.at`). Choose `start` so a hit lands on the cut (at ≈ 0.0) and the picture's rhythm follows the beat.
+3. `"mute": true` on game or screen footage with no sound worth keeping; turn off `duck` and `dips` in `music` (nothing to duck under, and a dip on every beat-cut pumps).
+4. Real recorded sounds (licensed packs, see the project's LISANS.txt) over synthesised ones; one sound family per action (wood hit for beating, splash for water, whoosh for strokes, a pop or bubble for foam), the impact saved for the hook and the reveal.
+
+Short shots (2 s) and a short total (20-30 s) are right here; the shot/total-length warnings are written for narrated videos.
+
 ## Sound
 
 Each clip is levelled to −17 LUFS, then limited; sfx are mixed on top; clips are joined with 4-8 ms fades so hard cuts don't click; music (optional) is mixed under and faded out over the last second; the whole mix is brought to −14 LUFS with two-pass loudnorm (linear gain). When sharp sounds (impact, pops) would hit the final limiter after that gain, they are limited first and the mix re-measured, so the result still lands on −14. loudnorm never runs on single clips: on a silent clip it produces NaN.

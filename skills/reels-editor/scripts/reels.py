@@ -8,6 +8,8 @@
     python reels.py qa VIDEO [--at 3.2 5.0]       # frame grid + loudness check
     python reels.py captions VIDEO [--plan plan.json] [--punch]  # captions from the narration
     python reels.py emphasis VIDEO [--plan plan.json]  # zoom + sound on stressed words
+    python reels.py beats MUSIC [--every 4 --shots 12]  # beat grid + drop -> cut times
+    python reels.py hits VIDEO --start 42.9 --dur 2  # hardest movements -> sfx times
 
 Prints a compact report and writes report.txt, report.json and sheet.png
 (one frame per spoken phrase) to ~/.audiocore/reels/<video-name>/.
@@ -272,6 +274,31 @@ def cmd_emphasis(args) -> int:
     return 0
 
 
+def cmd_beats(args) -> int:
+    """Beat grid of a music track: tempo, drop, and cut times for shots of N beats."""
+    from audiocore.edit.beats import beat_grid, cut_times
+    g = beat_grid(args.music)
+    start = g["drop"] if args.start is None else args.start
+    counts = [args.every] * args.shots
+    m0, cuts = cut_times(g["beats"], start, counts)
+    print(f"{Path(args.music).name}: {g['bpm']:.1f} BPM · beat {60 / g['bpm']:.3f} s · "
+          f"{g['duration']:.1f} s · drop ~{g['drop']:.2f} s")
+    print(f'music "start": {m0:.3f}  (cuts below are on the timeline, every {args.every} beats)')
+    print("  " + " ".join(f"{c:.3f}" for c in cuts))
+    return 0
+
+
+def cmd_hits(args) -> int:
+    """Hardest movements in a source window: where hit/stroke sounds belong (clip time)."""
+    from audiocore.edit.beats import hits
+    from audiocore.video import probe
+    fps = probe(args.video).fps or 30.0
+    ts = hits(args.video, args.start, args.dur, fps=fps, gap=args.gap)
+    print(f"{len(ts)} hits in {args.start:.2f}+{args.dur:.2f} s (clip time, for sfx \"at\"):")
+    print("  " + " ".join(f"{t:.3f}" for t in ts))
+    return 0
+
+
 def cmd_qa(args) -> int:
     """QA sheets (and optional full-size stills) for any rendered video."""
     from audiocore.edit.qa import check_output, still
@@ -399,6 +426,20 @@ def main() -> int:
     em = sub.add_parser("emphasis", help="punch-ins (zoom + sound) on the most stressed words")
     narration_opts(em)
     em.set_defaults(func=cmd_emphasis)
+
+    bt = sub.add_parser("beats", help="music tempo, drop and beat-synced cut times (music-led edits)")
+    bt.add_argument("music")
+    bt.add_argument("--start", type=float, default=None, help="music second to start from (default: the drop)")
+    bt.add_argument("--every", type=int, default=4, help="beats per shot (2 = fast, 4 = one bar at 4/4)")
+    bt.add_argument("--shots", type=int, default=12)
+    bt.set_defaults(func=cmd_beats)
+
+    h = sub.add_parser("hits", help="hardest movements (hits, strokes) in a source window, for sfx times")
+    h.add_argument("video")
+    h.add_argument("--start", type=float, required=True)
+    h.add_argument("--dur", type=float, required=True)
+    h.add_argument("--gap", type=float, default=0.42, help="minimum seconds between hits")
+    h.set_defaults(func=cmd_hits)
 
     q = sub.add_parser("qa", help="frame grid + loudness check of a finished video")
     q.add_argument("video")

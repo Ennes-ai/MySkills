@@ -4,7 +4,7 @@ description: Edits and reviews short vertical videos (Instagram Reels, TikTok, Y
 license: MIT
 compatibility: Needs Python with the audiocore package (MySkills repo, packages/audiocore), FFmpeg on PATH, and Whisper (downloads ~1.6 GB on first run). Runs offline afterwards.
 metadata:
-  version: "0.3.0"
+  version: "0.4.0"
   repo: "https://github.com/Ennes-ai/MySkills"
 ---
 
@@ -16,7 +16,7 @@ The scripts measure and execute; you decide and judge. You never watch video: yo
 
 1. **Read the style rules** first: `~/.audiocore/style/STYLE_DNA.md` if it exists, else [style/default/STYLE_DNA.md](style/default/STYLE_DNA.md).
 2. **Scan** the footage: `python "${CLAUDE_SKILL_DIR}/scripts/reels.py" scan "<folder or files>" --lang tr --vocab <names>`. Open the frame sheets it lists; note the best moments with their times. Run `cuts` on narration clips to find clean cut points.
-3. **Plan**: if the user brought an edit plan (script, notes, shot list), translate it into `plan.json` faithfully. If not, draft one from the scan following STYLE_DNA (hook, structure, tempo), show the user the timeline in a few lines and adjust before rendering. Format: [references/edit-plan.md](references/edit-plan.md). Save it in the footage's project folder.
+3. **Plan**: if the user brought an edit plan (script, notes, shot list), translate it into `plan.json` faithfully. If not, draft one from the scan following STYLE_DNA (hook, structure, tempo), show the user the timeline in a few lines and adjust before rendering. Format: [references/edit-plan.md](references/edit-plan.md). Save it in the footage's project folder. For a video with no narration (satisfying, montage), cut to the music: `reels.py beats` gives beat-synced cut times, `reels.py hits` the moments to put sounds on (edit-plan.md, Music-led edits).
 4. **Captions from narration** (when the video has speech and STYLE_DNA wants captions): render once, then `python "${CLAUDE_SKILL_DIR}/scripts/reels.py" captions "<rendered.mp4>" --plan "<plan.json>" --lang tr --vocab <names>`. It writes one caption per short phrase (≤ 2 lines, timed to the words, no gaps mid-sentence) and highlights the most stressed word in at most every third caption. They are marked `"auto": true`: re-running replaces them, hand-written captions stay. Fix misheard words in plan.json, then render again. For narration in a separate file, pass that file and `--offset <its start on the timeline>`. Add `--punch` (or run `reels.py emphasis` alone) to zoom in briefly with a sound on the most stressed words (voice-sense measurement; see Punches in edit-plan.md).
 5. **Render**: `python "${CLAUDE_SKILL_DIR}/scripts/reels.py" render "<plan.json>"` (`--check` validates only, `--draft` is faster). Weigh every `!` warning.
 6. **Look** (mandatory): Read every QA sheet it prints. Check readable text, nothing under the red safe-zone lines, no black or empty frames, layers on the right moment. For text size up close: `reels.py qa <video> --at <seconds>`. Fix the plan and re-render until it passes; unchanged clips are reused.

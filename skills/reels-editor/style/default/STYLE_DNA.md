@@ -43,3 +43,9 @@ Promise → proof from the original → our first version / the code → "but so
 ## Sound
 - Final mix at -14 LUFS, true peak ≤ -1 dBTP.
 - Narration clearly above music/game sound (≥ 10 dB margin).
+
+## Music-led videos (no narration)
+- Cuts on the beat: 4 beats per shot as the base, 2 beats where it should speed up; the first cut on the first beat of the drop, so the hook starts at full energy.
+- Every action has its own real recorded sound, placed on the frame where it happens (measured, not guessed). Synthesised or AI-sounding music and effects make the video look cheap.
+- Structure: result-first hook (best satisfying shot + big title) → numbered steps as short labels at the top ("1 · DÖV") → 2-beat "ÖNCE" flash → "SONRA" reveal with zoom + impact → question CTA.
+- Cut away before the source's own menus, tutorial overlays or end banners appear.
