@@ -158,7 +158,7 @@ def export(plan: dict, build_dir: str | Path, template: str | Path, out_dir: str
     """Write the draft folder <out_dir>/<name>. The plan must have been checked
     and rendered (layer PNGs and audio_norm.json come from build_dir)."""
     from audiocore.video import probe
-    from .plan import resolve
+    from .plan import resolve, sound
 
     tpl = json.loads(Path(template).read_text(encoding="utf-8"))
     build_dir = Path(build_dir)
@@ -222,7 +222,7 @@ def export(plan: dict, build_dir: str | Path, template: str | Path, out_dir: str
         seg["clip"]["scale"] = {"x": round(cover, 5), "y": round(cover, 5)}
         main_segs.append(seg)
         for s in cl.get("sfx") or []:
-            clips_audio.append((cl["_t0"] + float(s.get("at", 0)), resolve(plan, s["file"]), float(s.get("gain_db", 0))))
+            clips_audio.append((cl["_t0"] + float(s.get("at", 0)), sound(plan, s["file"]), float(s.get("gain_db", 0))))
     tracks.append({**copy.deepcopy(tpl["video_track"]), "id": _id(), "segments": main_segs})
 
     # overlay tracks: rendered layer PNGs

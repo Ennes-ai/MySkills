@@ -95,6 +95,8 @@ def check(plan: dict, style: dict, probe=None) -> tuple[list[str], list[str]]:
         from audiocore.video import probe
     errors: list[str] = []
     warns: list[str] = []
+    if plan.get("lang"):           # the plan's language wins over the style's
+        style["lang"] = plan["lang"]
     tempo = style["tempo"]
 
     clips = plan.get("clips") or []
