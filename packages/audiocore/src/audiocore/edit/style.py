@@ -11,6 +11,8 @@ from pathlib import Path
 
 DEFAULTS: dict = {
     "canvas": {"width": 1080, "height": 1920, "fps": 30},
+    # language of the on-screen text ("tr", "en"); decides upper-casing of i/ı. None = guess
+    "lang": None,
     "audio": {
         "target_lufs": -14.0,   # final mix (common Reels/TikTok target)
         "true_peak": -1.0,
