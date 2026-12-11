@@ -89,7 +89,7 @@ def frame_filter(fr: dict, W: int, H: int, fps: int, dur: float) -> str:
 
 def _clip_key(plan: dict, c: dict, style: dict, draft: bool) -> str:
     spec = {k: v for k, v in c.items() if not k.startswith("_") or k in ("_src",)}
-    files = [c["_src"]] + [str(resolve(plan, s["file"])) for s in c.get("sfx") or []] \
+    files = [c["_src"]] + [str(sound(plan, s["file"])) for s in c.get("sfx") or []] \
         + [str(resolve(plan, p["image"])) for p in c.get("patches") or []]
     stamp = [(f, Path(f).stat().st_mtime_ns, Path(f).stat().st_size) for f in files]
     blob = json.dumps([spec, stamp, style["canvas"], style["audio"], draft, 2], sort_keys=True, default=str)

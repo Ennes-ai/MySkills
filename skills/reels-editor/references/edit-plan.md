@@ -4,10 +4,13 @@ The agent writes the plan; `reels.py render` executes it. A change like "the mem
 
 Paths are relative to the plan file. Clip times (`start`, `dur`, `sfx.at`, `patches`) are in the **source clip**; layer times (`from`, `to`) are on the **finished timeline**. `reels.py render plan.json --check` prints the timeline with each clip's start, so you can place layers.
 
+`lang` (plan or style.json) is the language of the on-screen text. With `"tr"`, upper-cased titles keep the dotted İ ("Mesai bitti" → "MESAİ BİTTİ"); without it the renderer only recognises Turkish by ç/ğ/ı/ö/ş/ü and would write "MESAI". Highlight words match regardless of the dot ("Yine" highlights "YİNE").
+
 ```json
 {
   "name": "axe-part2",
   "style": "optional/folder/with/style.json",
+  "lang": "tr",
   "clips": [
     {"src": "raw/R_4.mp4", "start": 0.8, "dur": 6.0, "frame": {"mode": "fill", "x": 0.5}},
     {"src": "raw/R_6.mp4", "start": 12.0, "dur": 4.5, "frame": {"mode": "pan", "x0": 0.1, "x1": 0.8},

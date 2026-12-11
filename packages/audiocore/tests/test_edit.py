@@ -362,3 +362,43 @@ def test_hook_zoom_releases_on_a_long_first_shot():
     assert abs(at(long, 2.0) - 1.08) < 1e-3
     assert 1.0 < at(long, 2.9) < 1.08
     assert at(long, 4.0) == 1
+
+
+def test_upper_keeps_turkish_dotted_i():
+    # text with Turkish letters is detected on its own
+    assert overlays.upper("Yıkama yeri") == "YIKAMA YERİ"
+    # text without ç/ğ/ı/ö/ş/ü needs the language: "Mesai bitti" is Turkish too
+    assert overlays.upper("Mesai bitti", "tr") == "MESAİ BİTTİ"
+    assert overlays.upper("Yine mi?", "tr") == "YİNE Mİ?"
+    # English keeps the plain upper case, even when asked for nothing
+    assert overlays.upper("mission", "en") == "MISSION"
+    assert overlays.upper("mission") == "MISSION"
+
+
+def test_title_uses_plan_language_for_upper_case():
+    style = load_style(None)
+    style["lang"] = "tr"
+    words, _ = overlays.text_words({"type": "title", "text": "Ne getirdi sence?",
+                                    "highlight": ["getirdi"]}, style)
+    assert [w["text"] for w in words] == ["NE", "GETİRDİ", "SENCE?"]
+    assert [w["highlight"] for w in words] == [False, True, False]   # "getirdi" matches "GETİRDİ"
+
+
+def test_plan_lang_reaches_the_style(tmp_path):
+    p = tmp_path / "plan.json"
+    p.write_text(json.dumps({"name": "x", "lang": "tr", "clips": [
+        {"src": "a.png", "dur": 1.0}]}), encoding="utf-8")
+    Image.new("RGB", (1080, 1920)).save(tmp_path / "a.png")
+    style = load_style(None)
+    check(load_plan(p), style)
+    assert style["lang"] == "tr"
+
+
+def test_clip_cache_key_accepts_builtin_sound_names(tmp_path, monkeypatch):
+    from audiocore.edit.render import _clip_key
+    monkeypatch.setenv("AUDIOCORE_HOME", str(tmp_path / "home"))
+    src = tmp_path / "a.png"
+    Image.new("RGB", (1080, 1920)).save(src)
+    plan = {"_base": str(tmp_path)}
+    clip = {"_src": str(src), "dur": 1.0, "sfx": [{"file": "impact", "at": 0.0}]}
+    assert len(_clip_key(plan, clip, load_style(None), False)) == 40

@@ -28,7 +28,10 @@ def _font(style: dict, role: str, size: int) -> ImageFont.FreeTypeFont:
 
 
 def _norm(word: str) -> str:
-    return re.sub(r"[^\w]", "", word).casefold()
+    """Comparable form of a word: no punctuation, case folded, and blind to the dot on
+    i/ı, so the highlight "Yine" still matches the upper-cased "YİNE" (or "YINE")."""
+    w = re.sub(r"[^\w]", "", word).casefold()
+    return w.replace("̇", "").replace("ı", "i")   # U+0307: the dot "İ".casefold() leaves
 
 
 def wrap(text: str, font, max_w: float) -> list[str]:
@@ -62,9 +65,13 @@ def _canvas(style: dict) -> Image.Image:
     return Image.new("RGBA", (c["width"], c["height"]), (0, 0, 0, 0))
 
 
-def upper(text: str) -> str:
-    """Upper case; Turkish text keeps its dotted İ (str.upper turns i into I)."""
-    if any(ch in "çğıöşüÇĞİÖŞÜ" for ch in text):
+def upper(text: str, lang: str | None = None) -> str:
+    """Upper case; Turkish text keeps its dotted İ (str.upper turns i into I).
+
+    Turkish when `lang` is "tr", or, with no language given, when the text has a
+    Turkish letter. "Mesai bitti" has none, so a Turkish plan should say "lang": "tr"."""
+    turkish = lang == "tr" if lang else any(ch in "çğıöşüÇĞİÖŞÜ" for ch in text)
+    if turkish:
         text = text.replace("i", "İ").replace("ı", "I")
     return text.upper()
 
@@ -119,7 +126,7 @@ def text_words(layer: dict, style: dict) -> tuple[list[dict], dict]:
     role = TEXT_ROLES.get(layer.get("type", "caption"), "caption")
     text = str(layer["text"])
     if ts.get("upper"):
-        text = upper(text)
+        text = upper(text, layer.get("lang") or style.get("lang"))
     max_w = W - 2 * max(ts["margin_x"], style["safe"]["right_px"])  # centred: clear the buttons
     font, lines, size = fit_text(text, style, role, int(ts["size"]), max_w, int(ts["max_lines"]))
     hl = {_norm(w) for w in ([layer["highlight"]] if isinstance(layer.get("highlight"), str)
