@@ -343,3 +343,22 @@ def test_motion_peaks_spacing():
     m[12] = 25.0
     ts = peaks(m, 30.0)
     assert ts == [round(13 / 30, 3), round(41 / 30, 3), round(71 / 30, 3)]
+
+
+def test_hook_zoom_releases_on_a_long_first_shot():
+    from audiocore.edit.punch import zoom_expr
+    hook = {"zoom": 1.08, "dur": 1.5}
+
+    def at(expr, t):
+        import math
+        e = expr.replace("PI", "math.pi").replace("sin", "math.sin").replace("cos", "math.cos")
+        e = e.replace("if(", "_if(").replace("lt(", "_lt(").replace("min(", "min(")
+        return eval(e, {"math": math, "_if": lambda c, a, b: a if c else b,
+                        "_lt": lambda a, b: a < b, "t": t, "min": min})
+
+    short = zoom_expr([], hook=hook, hook_until=3.0)   # held until the cut
+    assert abs(at(short, 2.9) - 1.08) < 1e-3 and at(short, 3.1) == 1
+    long = zoom_expr([], hook=hook, hook_until=47.0)   # one long shot: eases back out
+    assert abs(at(long, 2.0) - 1.08) < 1e-3
+    assert 1.0 < at(long, 2.9) < 1.08
+    assert at(long, 4.0) == 1

@@ -73,14 +73,26 @@ def merge_punches(plan: dict, punches: list[dict]) -> dict:
     return plan
 
 
+HOOK_HOLD_S = 2.5          # first shot longer than push-in + this: release the hook zoom
+HOOK_RELEASE_AFTER_S = 1.0  # ... this long after the push-in ends
+HOOK_RELEASE_S = 0.8        # ... easing back to 1.0 over this long
+
+
 def zoom_expr(punches: list[dict], rise: float = 0.07, hook: dict | None = None,
               hook_until: float = 0.0) -> str:
     """ffmpeg expression of t: 1 + quick rise to each punch's zoom, then ease back.
-    hook: slow eased push-in to hook["zoom"] over hook["dur"], held until the first cut."""
+    hook: slow eased push-in to hook["zoom"] over hook["dur"], held until the first cut. When
+    the first shot is long (more than HOOK_HOLD_S after the push-in), it eases back out instead
+    of staying zoomed for the whole shot."""
     terms = []
     if hook and hook_until > 0 and float(hook.get("zoom", 1)) > 1:
         z, d = float(hook["zoom"]), max(float(hook["dur"]), 0.1)
-        terms.append(f"{z - 1:.4f}*if(lt(t,{hook_until:.3f}),sin(PI/2*min(t/{d:.3f},1)),0)")
+        if hook_until <= d + HOOK_HOLD_S:
+            terms.append(f"{z - 1:.4f}*if(lt(t,{hook_until:.3f}),sin(PI/2*min(t/{d:.3f},1)),0)")
+        else:
+            rel, out = d + HOOK_RELEASE_AFTER_S, HOOK_RELEASE_S
+            terms.append(f"{z - 1:.4f}*if(lt(t,{rel:.3f}),sin(PI/2*min(t/{d:.3f},1)),"
+                         f"if(lt(t,{rel + out:.3f}),0.5*(1+cos(PI*(t-{rel:.3f})/{out:.3f})),0))")
     for p in punches:
         a, d, z = float(p["at"]), float(p["dur"]), float(p["zoom"])
         r = min(rise, d / 2)
